@@ -1,0 +1,1163 @@
+import { CAT_BREEDS } from './data.js';
+
+export const INK = '#5C3D34';
+
+export function roundRectPath(ctx, x, y, w, h, r) {
+  const rad = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rad);
+  ctx.arcTo(x + w, y + h, x, y + h, rad);
+  ctx.arcTo(x, y + h, x, y, rad);
+  ctx.arcTo(x, y, x + w, y, rad);
+  ctx.closePath();
+}
+
+export function drawShadow(ctx, x, y, rx, ry) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(92, 61, 52, 0.16)';
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+export function drawHat(ctx, hatId, x, y, scale = 1) {
+  if (!hatId || hatId === 'none') return;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.4;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  if (hatId === 'straw') {
+    // Sunny yellow straw hat (inspired by Sprout Meadow!)
+    ctx.fillStyle = '#FBE27E';
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 16, 5.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#F7D25C';
+    ctx.beginPath();
+    ctx.arc(0, 1, 9.5, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#F07A6E';
+    ctx.fillRect(-8.5, -1.5, 17, 3.2);
+    ctx.strokeRect(-8.5, -1.5, 17, 3.2);
+  } else if (hatId === 'toque') {
+    // Puffy white chef hat
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(-6, -8, 6.5, 0, Math.PI * 2);
+    ctx.arc(0, -11, 7.5, 0, Math.PI * 2);
+    ctx.arc(6, -8, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    roundRectPath(ctx, -9, -5, 18, 8, 3);
+    ctx.fill();
+    ctx.stroke();
+  } else if (hatId === 'frog') {
+    ctx.fillStyle = '#92D37A';
+    ctx.beginPath();
+    ctx.arc(0, 1, 12, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Frog eyes
+    [-6, 6].forEach((ex) => {
+      ctx.fillStyle = '#92D37A';
+      ctx.beginPath();
+      ctx.arc(ex, -9, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.arc(ex, -9, 2.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = INK;
+      ctx.beginPath();
+      ctx.arc(ex, -9, 1.1, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  } else if (hatId === 'bee') {
+    ctx.fillStyle = '#FFD95A';
+    ctx.beginPath();
+    ctx.arc(0, 1, 12, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(-9, -4); ctx.lineTo(9, -4);
+    ctx.moveTo(-6, -8); ctx.lineTo(6, -8);
+    ctx.stroke();
+    // Little bee antennae
+    ctx.lineWidth = 2;
+    [-4, 4].forEach((ax) => {
+      ctx.beginPath();
+      ctx.moveTo(ax, -10);
+      ctx.lineTo(ax * 1.4, -16);
+      ctx.stroke();
+      ctx.fillStyle = INK;
+      ctx.beginPath();
+      ctx.arc(ax * 1.4, -16, 2, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  } else if (hatId === 'berry') {
+    ctx.fillStyle = '#F36D8E';
+    ctx.beginPath();
+    ctx.ellipse(0, -2, 13, 8, -0.08, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Little seeds
+    ctx.fillStyle = '#FFE8B6';
+    [[-5, -2], [0, -4], [5, -1], [-2, 1], [3, 2]].forEach(([sx, sy]) => {
+      ctx.beginPath();
+      ctx.arc(sx, sy, 1, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    // Leaf stem
+    ctx.fillStyle = '#7DC360';
+    ctx.beginPath();
+    ctx.ellipse(2, -10, 5, 2.4, -0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else if (hatId === 'lion') {
+    ctx.fillStyle = '#D67C3E';
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * 11, Math.sin(a) * 6 - 3, 5.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+  } else if (hatId === 'crown') {
+    ctx.fillStyle = '#FFD449';
+    ctx.beginPath();
+    ctx.moveTo(-10, 2);
+    ctx.lineTo(-11, -9);
+    ctx.lineTo(-4, -4);
+    ctx.lineTo(0, -12);
+    ctx.lineTo(4, -4);
+    ctx.lineTo(11, -9);
+    ctx.lineTo(10, 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FF6B9D';
+    ctx.beginPath();
+    ctx.arc(0, -3, 2.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+export function drawCat(ctx, {
+  x,
+  y,
+  breedId = 'calico',
+  scale = 1,
+  time = 0,
+  bounce = 0,
+  apronColor = null,
+  hatId = null,
+  happy = false,
+  isWalking = false,
+  carryingRecipeId = null,
+  carryingGolden = false,
+}) {
+  const breed = CAT_BREEDS.find((b) => b.id === breedId) || CAT_BREEDS[0];
+  const walkBob = isWalking ? Math.abs(Math.sin(time * 10)) * 3.5 : Math.sin(time * 3 + x * 0.04) * 1.1;
+  const bounceLift = bounce > 0 ? Math.sin(bounce * Math.PI) * 9 : 0;
+  const stretch = 1 + (bounce > 0 ? Math.sin(bounce * Math.PI) * 0.08 : 0);
+
+  ctx.save();
+  drawShadow(ctx, x, y + 14 * scale, 16 * scale, 5.5 * scale);
+  ctx.translate(x, y - walkBob - bounceLift);
+  ctx.scale(scale * (2 - stretch), scale * stretch);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.6;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Wagging tail
+  const tailWag = Math.sin(time * 5.2 + x * 0.1) * 4;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 7.5;
+  ctx.beginPath();
+  ctx.moveTo(12, 8);
+  ctx.quadraticCurveTo(21, 5 + tailWag * 0.5, 20, -4 + tailWag);
+  ctx.stroke();
+  ctx.strokeStyle = breed.ear;
+  ctx.lineWidth = 3.6;
+  ctx.beginPath();
+  ctx.moveTo(12, 8);
+  ctx.quadraticCurveTo(21, 5 + tailWag * 0.5, 20, -4 + tailWag);
+  ctx.stroke();
+
+  // VIP Lion Mane behind head (King Leo)
+  if (breed.id === 'lion_vip') {
+    ctx.fillStyle = '#D98043';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.5;
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * 15, Math.sin(a) * 14 - 3, 6.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
+  // Cute ears
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.5;
+  // Left ear
+  ctx.fillStyle = breed.ear;
+  ctx.beginPath();
+  ctx.moveTo(-13, -8);
+  ctx.lineTo(-14, -20);
+  ctx.lineTo(-4, -14);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // Right ear
+  ctx.fillStyle = breed.id === 'calico' ? breed.body : breed.ear;
+  ctx.beginPath();
+  ctx.moveTo(13, -8);
+  ctx.lineTo(14, -20);
+  ctx.lineTo(4, -14);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Chubby bean body + head (classic adorable chibi cat silhouette)
+  ctx.fillStyle = breed.body;
+  ctx.beginPath();
+  ctx.moveTo(-15, 2);
+  ctx.bezierCurveTo(-17, -14, -10, -17, 0, -17);
+  ctx.bezierCurveTo(10, -17, 17, -14, 15, 2);
+  ctx.bezierCurveTo(16, 12, 11, 15, 0, 15);
+  ctx.bezierCurveTo(-11, 15, -16, 12, -15, 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Breed markings
+  if (breed.id === 'calico') {
+    ctx.fillStyle = breed.ear;
+    ctx.beginPath();
+    ctx.arc(-9, -9, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = breed.patch;
+    ctx.beginPath();
+    ctx.arc(9, 4, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (breed.id === 'tabby') {
+    ctx.strokeStyle = breed.patch;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-4, -15); ctx.lineTo(-4, -11);
+    ctx.moveTo(0, -16); ctx.lineTo(0, -10);
+    ctx.moveTo(4, -15); ctx.lineTo(4, -11);
+    ctx.stroke();
+  } else if (breed.id === 'tuxedo' || breed.id === 'chef_truffle') {
+    ctx.fillStyle = breed.belly;
+    ctx.beginPath();
+    ctx.ellipse(0, 7, 9, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (breed.id === 'chef_truffle') {
+      // Dapper golden bowtie for VIP Sir Truffle
+      ctx.fillStyle = '#FFD449';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(0, 2); ctx.lineTo(-5, -0.5); ctx.lineTo(-5, 4.5); ctx.closePath();
+      ctx.moveTo(0, 2); ctx.lineTo(5, -0.5); ctx.lineTo(5, 4.5); ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  } else if (breed.id === 'sakura') {
+    // Little pink blossom flower by ear
+    ctx.fillStyle = '#FF90B3';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(-9, -13, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FFF39E';
+    ctx.beginPath();
+    ctx.arc(-9, -13, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Apron for chefs / waiters (inspired by Image 2 red chef aprons!)
+  if (apronColor) {
+    ctx.fillStyle = apronColor;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.2;
+    roundRectPath(ctx, -12, 3, 24, 11, 5);
+    ctx.fill();
+    ctx.stroke();
+    // Cute little bowtie!
+    ctx.fillStyle = '#FFE478';
+    ctx.beginPath();
+    ctx.moveTo(0, 2); ctx.lineTo(-5, -1); ctx.lineTo(-5, 5); ctx.closePath();
+    ctx.moveTo(0, 2); ctx.lineTo(5, -1); ctx.lineTo(5, 5); ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Little paws
+  ctx.fillStyle = breed.belly;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.arc(-7, 13, 3.6, 0, Math.PI * 2);
+  ctx.arc(7, 13, 3.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Rosy cheeks
+  ctx.fillStyle = breed.cheek;
+  ctx.globalAlpha = 0.72;
+  ctx.beginPath();
+  ctx.ellipse(-9, -1, 3.2, 2, 0, 0, Math.PI * 2);
+  ctx.ellipse(9, -1, 3.2, 2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+
+  // Eyes & cute "w" mouth
+  ctx.strokeStyle = INK;
+  ctx.fillStyle = INK;
+  ctx.lineWidth = 2.1;
+  if (happy) {
+    ctx.beginPath();
+    ctx.arc(-6, -5, 2.7, Math.PI, 0);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(6, -5, 2.7, Math.PI, 0);
+    ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.arc(-6, -5, 2.1, 0, Math.PI * 2);
+    ctx.arc(6, -5, 2.1, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.beginPath();
+  ctx.moveTo(-3.2, -1.2);
+  ctx.quadraticCurveTo(-1.6, 1.2, 0, -0.8);
+  ctx.quadraticCurveTo(1.6, 1.2, 3.2, -1.2);
+  ctx.stroke();
+
+  // Optional hat
+  if (hatId && hatId !== 'none') {
+    drawHat(ctx, hatId, 0, -18, 0.92);
+  }
+
+  // Carrying dish on tray (just like Images 1 & 2!)
+  if (carryingRecipeId) {
+    if (carryingGolden) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 212, 73, 0.45)';
+      ctx.beginPath();
+      ctx.arc(0, -25, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.fillStyle = '#FFF9EE';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.ellipse(0, -19, 13, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    drawDishIcon(ctx, carryingRecipeId, 0, -25, 0.85, carryingGolden);
+  }
+
+  ctx.restore();
+}
+
+// Adorable Sentient Veggie Sprout Buddies from Image 3!
+export function drawSproutBuddy(ctx, { x, y, type = 'pip', time = 0, bounce = 0, hatId = null }) {
+  const bob = Math.abs(Math.sin(time * 4.5 + (type === 'pip' ? 0 : 2))) * 2.5;
+  const jump = bounce > 0 ? Math.sin(bounce * Math.PI) * 12 : 0;
+
+  ctx.save();
+  drawShadow(ctx, x, y + 12, 14, 5);
+  ctx.translate(x, y - bob - jump);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Little round radish/turnip body
+  ctx.fillStyle = type === 'pip' ? '#FFF8EE' : '#FFFDF7';
+  ctx.beginPath();
+  ctx.ellipse(0, 2, 13.5, 11.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Little stubby feet
+  ctx.fillStyle = '#F7E7D5';
+  ctx.beginPath();
+  ctx.arc(-5, 11.5, 3, 0, Math.PI * 2);
+  ctx.arc(5, 11.5, 3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Cheeks
+  ctx.fillStyle = '#F8A99B';
+  ctx.beginPath();
+  ctx.ellipse(-7.5, 4, 2.8, 1.8, 0, 0, Math.PI * 2);
+  ctx.ellipse(7.5, 4, 2.8, 1.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Tiny adorable dot eyes
+  ctx.fillStyle = INK;
+  ctx.beginPath();
+  ctx.arc(-4.2, 2, 1.9, 0, Math.PI * 2);
+  ctx.arc(4.2, 2, 1.9, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Head topper: Straw Hat for Pip, Cute Sprout Leaf for Mochi!
+  if (hatId && hatId !== 'none') {
+    drawHat(ctx, hatId, 0, -10, 0.92);
+  } else if (type === 'pip') {
+    drawHat(ctx, 'straw', 0, -10, 0.95);
+  } else {
+    // Leafy radish sprout crown
+    ctx.fillStyle = '#89C561';
+    ctx.beginPath();
+    ctx.ellipse(-6, -12, 6.5, 3.6, -0.55, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(5, -13, 7, 3.8, 0.45, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+export function drawCropSprite(ctx, cropId, x, y, progress, time = 0, bounce = 0, isGolden = false) {
+  const bScale = 1 + (bounce > 0 ? Math.sin(bounce * Math.PI) * 0.22 : 0);
+  const readyPulse = progress >= 1 ? 1 + Math.sin(time * 5 + x * 0.1) * 0.06 : 1;
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(bScale * readyPulse, bScale * readyPulse);
+
+  if (isGolden) {
+    ctx.fillStyle = `rgba(255, 218, 74, ${0.32 + Math.sin(time * 5 + x) * 0.12})`;
+    ctx.beginPath();
+    ctx.arc(0, -1, 16, 0, Math.PI * 2);
+    ctx.fill();
+    drawStarSparkle(ctx, -12, -13, 3.8, '#FFE46B');
+  }
+
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.3;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Stage 1: Tiny two-leaf sprout (matching Image 3!)
+  if (progress < 0.42) {
+    ctx.beginPath();
+    ctx.moveTo(0, 6);
+    ctx.lineTo(0, -1);
+    ctx.stroke();
+    ctx.fillStyle = '#9AD268';
+    ctx.beginPath();
+    ctx.ellipse(-5, -3, 5.2, 3, -0.45, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(5, -3, 5.2, 3, 0.45, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  // Stage 2: Bigger leafy bush
+  if (progress < 0.88) {
+    ctx.fillStyle = '#84C25B';
+    ctx.beginPath();
+    ctx.ellipse(-7, -2, 6.5, 4, -0.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(7, -2, 6.5, 4, 0.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#A3D672';
+    ctx.beginPath();
+    ctx.ellipse(0, -7, 5, 6.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  // Stage 3: Ready-to-harvest plump crop!
+  if (cropId === 'carrot') {
+    // Leafy top
+    ctx.fillStyle = '#85C45B';
+    ctx.beginPath();
+    ctx.ellipse(-5, -10, 4.5, 3, -0.5, 0, Math.PI * 2);
+    ctx.ellipse(5, -10, 4.5, 3, 0.5, 0, Math.PI * 2);
+    ctx.ellipse(0, -12, 3.8, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Plump orange carrot
+    ctx.fillStyle = '#F3934B';
+    roundRectPath(ctx, -9, -7, 18, 16, 7);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#D97432';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-4, -1); ctx.lineTo(1, -1);
+    ctx.moveTo(0, 4); ctx.lineTo(5, 4);
+    ctx.stroke();
+  } else if (cropId === 'tomato') {
+    // Vine & 3 plump red tomatoes (matching Image 3!)
+    ctx.strokeStyle = '#6EA54E';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(0, 8); ctx.quadraticCurveTo(-2, -4, 1, -12);
+    ctx.stroke();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.2;
+    [[-6, 3], [6, 2], [0, -7]].forEach(([tx, ty]) => {
+      ctx.fillStyle = '#ED6C67';
+      ctx.beginPath();
+      ctx.arc(tx, ty, 6.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FFE0DC';
+      ctx.beginPath();
+      ctx.arc(tx - 2, ty - 2, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  } else if (cropId === 'wheat') {
+    ctx.fillStyle = '#F5CF6A';
+    [-6, 0, 6].forEach((wx, idx) => {
+      const h = idx === 1 ? -13 : -9;
+      ctx.beginPath();
+      ctx.ellipse(wx, h + 6, 4, 8, (idx - 1) * 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    });
+  } else if (cropId === 'potato') {
+    // Cozy warm brown spud mound (matching Image 3!)
+    ctx.fillStyle = '#E0BE8E';
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 12, 7.5, 0, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#B78C5D';
+    ctx.beginPath();
+    ctx.arc(-4, -1, 1.2, 0, Math.PI * 2);
+    ctx.arc(4, -2, 1.2, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (cropId === 'berry') {
+    ctx.fillStyle = '#F36D8E';
+    ctx.beginPath();
+    ctx.moveTo(0, 9);
+    ctx.bezierCurveTo(-11, 4, -11, -7, 0, -7);
+    ctx.bezierCurveTo(11, -7, 11, 4, 0, 9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#82C35D';
+    ctx.beginPath();
+    ctx.ellipse(-4, -8, 4.5, 2.5, -0.3, 0, Math.PI * 2);
+    ctx.ellipse(4, -8, 4.5, 2.5, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FFF3C4';
+    [[-3, -1], [3, -1], [0, 3]].forEach(([sx, sy]) => {
+      ctx.beginPath();
+      ctx.arc(sx, sy, 1.1, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  } else if (cropId === 'mushroom') {
+    ctx.fillStyle = '#F6EAD8';
+    roundRectPath(ctx, -5, -1, 10, 10, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#C9876B';
+    ctx.beginPath();
+    ctx.arc(0, -2, 11, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FFF6E8';
+    ctx.beginPath();
+    ctx.arc(-4, -6, 2.2, 0, Math.PI * 2);
+    ctx.arc(4, -5, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Ready sparkle star!
+  if (progress >= 1) {
+    const sy = -17 + Math.sin(time * 6 + x) * 2;
+    drawStarSparkle(ctx, 11, sy, 4.5, '#FFE46B');
+  }
+
+  ctx.restore();
+}
+
+export function drawDishIcon(ctx, recipeId, x, y, scale = 1, isGolden = false) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.2;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  if (isGolden) {
+    ctx.fillStyle = 'rgba(255, 214, 70, 0.42)';
+    ctx.beginPath();
+    ctx.arc(0, 0, 15, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  if (recipeId === 'carrot_juice') {
+    // Tall glass with orange carrot juice & straw (matching Image 2!)
+    ctx.fillStyle = '#FFF9EE';
+    roundRectPath(ctx, -6.5, -8, 13, 16, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FBA34A';
+    roundRectPath(ctx, -5, -3, 10, 10, 2);
+    ctx.fill();
+    // Straw
+    ctx.strokeStyle = '#EE6E67';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(2, -5); ctx.lineTo(4, -12); ctx.lineTo(8, -11);
+    ctx.stroke();
+  } else if (recipeId === 'tomato_salad') {
+    ctx.fillStyle = '#FFF7EE';
+    ctx.beginPath();
+    ctx.arc(0, 2, 10, 0, Math.PI);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#89CA67';
+    ctx.beginPath();
+    ctx.arc(-4, -1, 5, 0, Math.PI * 2);
+    ctx.arc(4, -1, 5, 0, Math.PI * 2);
+    ctx.arc(0, -4, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#EF6C66';
+    ctx.beginPath();
+    ctx.arc(-3, -3, 2.5, 0, Math.PI * 2);
+    ctx.arc(4, -2, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (recipeId === 'garden_bagel') {
+    // Cute sliced bagel (matching Image 2!)
+    ctx.fillStyle = '#EAB779';
+    ctx.beginPath();
+    ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FFF6E8';
+    ctx.beginPath();
+    ctx.arc(0, 0, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else if (recipeId === 'sprout_sandwich') {
+    // Triangle club sandwich (matching Image 2!)
+    ctx.fillStyle = '#F6DFAF';
+    ctx.beginPath();
+    ctx.moveTo(-10, 6); ctx.lineTo(0, -9); ctx.lineTo(10, 6); ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#79BC57';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-7, 2); ctx.lineTo(7, 2);
+    ctx.stroke();
+    ctx.strokeStyle = '#EC6963';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-5, -1); ctx.lineTo(5, -1);
+    ctx.stroke();
+  } else if (recipeId === 'tomato_pasta') {
+    ctx.fillStyle = '#FFF9EE';
+    ctx.beginPath();
+    ctx.ellipse(0, 3, 11, 6.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#F8CF6D';
+    ctx.beginPath();
+    ctx.arc(0, 0, 7.5, Math.PI, 0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#EB6A5E';
+    ctx.beginPath();
+    ctx.arc(0, -2, 4, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (recipeId === 'potato_soup') {
+    ctx.fillStyle = '#E08E6D';
+    ctx.beginPath();
+    ctx.arc(0, 1, 10, 0, Math.PI);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FFF1C1';
+    ctx.beginPath();
+    ctx.ellipse(0, 1, 10, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#78BC5B';
+    ctx.beginPath();
+    ctx.arc(0, 1, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (recipeId === 'berry_cake') {
+    // Layered berry cake (matching Image 1!)
+    ctx.fillStyle = '#FFF6EA';
+    roundRectPath(ctx, -9, -5, 18, 13, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#F48CA8';
+    roundRectPath(ctx, -9, -5, 18, 5, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ED5B79';
+    ctx.beginPath();
+    ctx.arc(0, -8, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else if (recipeId === 'shroom_burger') {
+    // Tall deluxe burger (matching Image 2 glowing burger!)
+    ctx.fillStyle = '#EEA758';
+    roundRectPath(ctx, -10, 3, 20, 5, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#9C5C44';
+    roundRectPath(ctx, -10.5, -1, 21, 5, 2.5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#82C35D';
+    roundRectPath(ctx, -11, -3.5, 22, 3, 2);
+    ctx.fill();
+    ctx.fillStyle = '#F2AF5E';
+    ctx.beginPath();
+    ctx.arc(0, -3, 10, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+export function drawSpeechBubble(ctx, x, y, recipeId, qty = 1, isHighlighted = false) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = isHighlighted ? '#E58A2E' : INK;
+  ctx.lineWidth = 2.4;
+  ctx.fillStyle = '#FFFDF9';
+
+  // Bubble body
+  roundRectPath(ctx, -19, -20, 38, 34, 12);
+  ctx.fill();
+  ctx.stroke();
+
+  // Bubble pointer tail
+  ctx.beginPath();
+  ctx.moveTo(-5, 14);
+  ctx.lineTo(0, 20);
+  ctx.lineTo(5, 14);
+  ctx.fill();
+  ctx.stroke();
+
+  // Erase inner stroke where tail meets bubble
+  ctx.fillStyle = '#FFFDF9';
+  ctx.fillRect(-5, 11, 10, 4);
+
+  // Dish icon inside
+  drawDishIcon(ctx, recipeId, 0, -3, 0.96, false);
+
+  // Cute green quantity badge (just like Images 1 & 2!)
+  ctx.fillStyle = '#68B978';
+  ctx.strokeStyle = '#FFFDF9';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.arc(14, 9, 7.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 10px Fredoka, Nunito, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(qty), 14, 9.5);
+
+  ctx.restore();
+}
+
+export function drawPieTimer(ctx, x, y, progress, isGolden = false) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = '#4B3A42';
+  ctx.strokeStyle = '#FFF9EE';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 10.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = isGolden ? '#FFE054' : '#F8C94D';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.arc(0, 0, 8.8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, progress));
+  ctx.closePath();
+  ctx.fill();
+
+  if (isGolden) {
+    drawStarSparkle(ctx, 11, -9, 4.5, '#FFE46B');
+  }
+  ctx.restore();
+}
+
+export function drawStarSparkle(ctx, x, y, size, color = '#FFE46B') {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = color;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const r = i % 2 === 0 ? size : size * 0.38;
+    const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
+    const px = Math.cos(a) * r;
+    const py = Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawPastelTree(ctx, x, y, scale = 1) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  drawShadow(ctx, 0, 26, 22, 7);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.6;
+  ctx.lineJoin = 'round';
+  // Trunk
+  ctx.fillStyle = '#B78366';
+  roundRectPath(ctx, -7, 2, 14, 24, 5);
+  ctx.fill();
+  ctx.stroke();
+  // Fluffy sage-green canopy
+  ctx.fillStyle = '#89B872';
+  ctx.beginPath();
+  ctx.arc(-15, -6, 15, 0, Math.PI * 2);
+  ctx.arc(15, -6, 15, 0, Math.PI * 2);
+  ctx.arc(0, -18, 19, 0, Math.PI * 2);
+  ctx.arc(0, -2, 16, 0, Math.PI * 2);
+  ctx.fill();
+  // Soft outline around canopy silhouette
+  ctx.beginPath();
+  ctx.arc(-15, -6, 15, Math.PI * 0.4, Math.PI * 1.4);
+  ctx.arc(0, -18, 19, Math.PI * 1.1, Math.PI * 1.9);
+  ctx.arc(15, -6, 15, Math.PI * 1.6, Math.PI * 0.6);
+  ctx.stroke();
+  // Soft highlight puffs
+  ctx.fillStyle = '#A4CE87';
+  ctx.beginPath();
+  ctx.arc(-6, -18, 7, 0, Math.PI * 2);
+  ctx.arc(7, -11, 5.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+export function drawGardenShed(ctx, x, y) {
+  ctx.save();
+  ctx.translate(x, y);
+  drawShadow(ctx, 0, 26, 30, 8);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.6;
+  ctx.lineJoin = 'round';
+
+  // Shed body
+  ctx.fillStyle = '#C9A17E';
+  roundRectPath(ctx, -24, -14, 48, 38, 6);
+  ctx.fill();
+  ctx.stroke();
+
+  // Slanted roof
+  ctx.fillStyle = '#B88964';
+  ctx.beginPath();
+  ctx.moveTo(-29, -12);
+  ctx.lineTo(0, -34);
+  ctx.lineTo(29, -12);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Inner alcove with tools (trowel & pot)
+  ctx.fillStyle = '#9D7557';
+  roundRectPath(ctx, -15, -4, 30, 24, 4);
+  ctx.fill();
+  ctx.stroke();
+
+  // Little trowel
+  ctx.fillStyle = '#9EB0B8';
+  roundRectPath(ctx, -10, 6, 8, 10, 3);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#F2D28B';
+  ctx.fillRect(-7.5, -1, 3, 8);
+  ctx.strokeRect(-7.5, -1, 3, 8);
+
+  // Cute white pot
+  ctx.fillStyle = '#FFF8EE';
+  roundRectPath(ctx, 1, 5, 11, 11, 3);
+  ctx.fill();
+  ctx.stroke();
+
+  // Climbing vines (matching Image 3!)
+  ctx.fillStyle = '#89C45E';
+  [[-22, -6], [-18, -14], [19, -12], [23, -4]].forEach(([vx, vy]) => {
+    ctx.beginPath();
+    ctx.arc(vx, vy, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  });
+  ctx.restore();
+}
+
+export function drawBambooWell(ctx, x, y, time = 0) {
+  ctx.save();
+  ctx.translate(x, y);
+  drawShadow(ctx, 0, 14, 24, 7);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.4;
+
+  // Stone basin (matching Image 3!)
+  ctx.fillStyle = '#9FA7AD';
+  ctx.beginPath();
+  ctx.ellipse(0, 6, 22, 13, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Sparkling spring water
+  ctx.fillStyle = '#B8E5F2';
+  ctx.beginPath();
+  ctx.ellipse(0, 4, 16, 9, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Animated water ripple
+  const r = 4 + ((time * 8) % 9);
+  ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.ellipse(0, 4, r, r * 0.5, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Bamboo spout
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.4;
+  ctx.fillStyle = '#CCA27B';
+  ctx.save();
+  ctx.translate(-14, -8);
+  ctx.rotate(0.45);
+  roundRectPath(ctx, -10, -4, 20, 8, 3);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.restore();
+}
+
+export function drawHarvestBasket(ctx, x, y, count = 0) {
+  ctx.save();
+  ctx.translate(x, y);
+  drawShadow(ctx, 0, 14, 24, 7);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.4;
+
+  // Woven bowl
+  ctx.fillStyle = '#F2E0C4';
+  ctx.beginPath();
+  ctx.arc(0, 2, 22, 0, Math.PI);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Cute peeking veggies inside!
+  if (count > 0) {
+    // Smiling carrot
+    ctx.fillStyle = '#F2934B';
+    ctx.beginPath();
+    ctx.ellipse(-7, -3, 7, 10, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.arc(-9, -4, 1.3, 0, Math.PI * 2);
+    ctx.arc(-5, -4, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Smiling radish
+    ctx.fillStyle = '#FFFDF7';
+    ctx.beginPath();
+    ctx.arc(7, -1, 8.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#87C45E';
+    ctx.beginPath();
+    ctx.ellipse(7, -11, 5, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.arc(4.5, -1, 1.3, 0, Math.PI * 2);
+    ctx.arc(9.5, -1, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Front basket rim
+  ctx.fillStyle = '#E8CEAA';
+  roundRectPath(ctx, -23, 0, 46, 8, 4);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+export function drawTipJar(ctx, x, y, coins = 0, cap = 100, time = 0, bounce = 0) {
+  const fillRatio = Math.min(1, Math.max(0, coins / Math.max(1, cap)));
+  const bScale = 1 + (bounce > 0 ? Math.sin(bounce * Math.PI) * 0.18 : 0);
+
+  ctx.save();
+  drawShadow(ctx, x, y + 18, 22, 6);
+  ctx.translate(x, y);
+  ctx.scale(bScale, bScale);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.3;
+  ctx.lineJoin = 'round';
+
+  // Cozy wooden pedestal table
+  ctx.fillStyle = '#DFAD85';
+  roundRectPath(ctx, -20, 4, 40, 14, 5);
+  ctx.fill();
+  ctx.stroke();
+
+  // Glass honey-paw jar body
+  ctx.fillStyle = 'rgba(255, 252, 244, 0.88)';
+  roundRectPath(ctx, -13, -18, 26, 24, 8);
+  ctx.fill();
+
+  // Golden coin pile inside jar
+  if (coins >= 1) {
+    const h = Math.max(5, Math.round(18 * fillRatio));
+    ctx.fillStyle = '#FFD24C';
+    roundRectPath(ctx, -10.5, 4 - h, 21, h, 5);
+    ctx.fill();
+  }
+
+  // Jar outline & cork lid
+  roundRectPath(ctx, -13, -18, 26, 24, 8);
+  ctx.stroke();
+  ctx.fillStyle = '#D99B66';
+  roundRectPath(ctx, -9, -22, 18, 5, 2.5);
+  ctx.fill();
+  ctx.stroke();
+
+  // Cute pink paw sticker on glass
+  ctx.fillStyle = '#F48CA8';
+  ctx.beginPath();
+  ctx.arc(0, -5, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Twinkle star when coins ready to collect!
+  if (coins >= 10) {
+    const sy = -26 + Math.sin(time * 5.5) * 2;
+    drawStarSparkle(ctx, 13, sy, 4.5, '#FFE46B');
+  }
+
+  ctx.restore();
+}
+
+export function drawLuckyBalloon(ctx, x, y, time = 0) {
+  const bob = Math.sin(time * 3.2) * 5;
+  const sway = Math.sin(time * 2.1) * 0.06;
+
+  ctx.save();
+  ctx.translate(x, y + bob);
+  ctx.rotate(sway);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.3;
+  ctx.lineJoin = 'round';
+
+  // Strings to gift box
+  ctx.beginPath();
+  ctx.moveTo(-7, 6); ctx.lineTo(-5, 17);
+  ctx.moveTo(7, 6); ctx.lineTo(5, 17);
+  ctx.stroke();
+
+  // Cute ribbon-wrapped mystery gift box
+  ctx.fillStyle = '#FFF7E8';
+  roundRectPath(ctx, -9, 16, 18, 15, 4);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#FF7597';
+  ctx.fillRect(-2, 16, 4, 15);
+  ctx.fillRect(-9, 22, 18, 3.5);
+  roundRectPath(ctx, -9, 16, 18, 15, 4);
+  ctx.stroke();
+
+  // Chubby pastel hot-air paw balloon
+  ctx.fillStyle = '#FFB5C8';
+  ctx.beginPath();
+  ctx.arc(0, -8, 16, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Cream stripe highlight & cute cat ears on balloon!
+  ctx.fillStyle = '#FFF5D6';
+  ctx.beginPath();
+  ctx.ellipse(0, -8, 7, 15.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Little paw print emblem
+  ctx.fillStyle = '#F07A6E';
+  ctx.beginPath();
+  ctx.arc(0, -7, 3.2, 0, Math.PI * 2);
+  ctx.arc(-3.5, -11.5, 1.5, 0, Math.PI * 2);
+  ctx.arc(0, -12.5, 1.5, 0, Math.PI * 2);
+  ctx.arc(3.5, -11.5, 1.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  drawStarSparkle(ctx, 16, -18, 4.5, '#FFE46B');
+  ctx.restore();
+}
+

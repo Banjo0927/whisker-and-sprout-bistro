@@ -1,0 +1,245 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { GameEngine } from '../public/js/engine.js';
+import { CROPS, RECIPES, getRecipeMasteryStars, formatNumber } from '../public/js/data.js';
+
+function createDeterministicRng() {
+  let seed = 42;
+  return () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+}
+
+test('1. initial state starts lively with customers, starter crops, tip jar, and 3 quests', () => {
+  const engine = new GameEngine({ rng: createDeterministicRng() });
+  assert.equal(engine.level, 1);
+  assert.equal(engine.bedsUnlocked, 2);
+  assert.equal(engine.tablesUnlocked, 2);
+  assert.equal(engine.customers.length, 2);
+  assert.equal(engine.getReadyCropCount(), 2);
+  assert.equal(engine.crateOrders.length, 3);
+  assert.equal(engine.quests.length, 3);
+  assert.ok(engine.tipJarCoins >= 18);
+});
+
+test('2. Sprout Meadow: harvest, plant, water, seed cycling, and swipe intent locking', () => {
+  const engine = new GameEngine({ rng: createDeterministicRng() });
+  const initialCarrots = engine.pantry.carrot;
+
+  // Plot 0 starts ripe -> intent is harvest
+  assert.equal(engine.getPlotAction(0), 'harvest');
+  const resHarvest = engine.interactPlot(0, { preferAction: 'harvest' });
+  assert.equal(resHarvest.action, 'harvest');
+  assert.equal(engine.pantry.carrot, initialCarrots + CROPS.carrot.harvestYield);
+
+  // Swiping with locked 'harvest' intent over now-empty Plot 0 must NOT plant accidentally!
+  assert.equal(engine.interactPlot(0, { preferAction: 'harvest' }), null);
+  assert.equal(engine.plots[0].cropId, null);
+
+  // Tree stump seed cycler cycles unlocked Lv.1 seeds (carrot -> wheat -> tomato)
+  assert.equal(engine.cycleSelectedSeed(), 'wheat');
+  assert.equal(engine.cycleSelectedSeed(), 'tomato');
+
+  // Plant & water
+  const resPlant = engine.interactPlot(0);
+  assert.equal(resPlant.action, 'plant');
+  assert.equal(resPlant.cropId, 'tomato');
+  engine.plots[0].golden = false; // normalize random lucky golden proc for deterministic check
+
+  const beforeWater = engine.plots[0].progress;
+  const resWater = engine.interactPlot(0);
+  assert.equal(resWater.action, 'water');
+  assert.equal(engine.plots[0].watered, true);
+  assert.ok(engine.plots[0].progress > beforeWater);
+
+  for (let i = 0; i < 60; i++) engine.tick(0.1);
+  assert.equal(engine.plots[0].progress, 1);
+});
+
+test('3. Organic Compost blesses Golden Super-Crops yielding 2x harvest and +1 Star Gem', () => {
+  const engine = new GameEngine({ rng: createDeterministicRng() });
+  const res = engine.useCompost();
+  assert.equal(res.ready, true);
+  assert.equal(res.blessed, 3);
+  assert.ok(engine.compostCooldown > 0);
+
+  // Plot 0 was already ripe & got blessed golden!
+  assert.equal(engine.plots[0].golden, true);
+  const gemsBefore = engine.gems;
+  const carrotsBefore = engine.pantry.carrot;
+  const harvest = engine.interactPlot(0);
+  assert.equal(harvest.golden, true);
+  assert.equal(harvest.qty, CROPS.carrot.harvestYield * 2);
+  assert.equal(engine.pantry.carrot, carrotsBefore + CROPS.carrot.harvestYield * 2);
+  assert.equal(engine.gems, gemsBefore + 1);
+});
+
+test('4. Bug fix: getAvailableRecipes never leaks recipes whose crops are still locked', () => {
+  const engine = new GameEngine({ rng: createDeterministicRng() });
+  // At Lv.1, even if player unlocks Skillet & Hearth early, potato (Lv.2), berry (Lv.3), mushroom (Lv.4) dishes stay gated
+  for (const st of engine.stations) st.unlocked = true;
+  const lv1Recipes = engine.getAvailableRecipes();
+  for (const r of lv1Recipes) {
+    assert.ok(r.unlockLevel <= 1, `Recipe ${r.id} should require <= Lv.1`);
+    assert.ok(CROPS[r.cropId].unlockLevel <= 1, `Crop ${r.cropId} should require <= Lv.1`);
+  }
+});
+
+test('5. Farm-to-Bistro cooking, Tap-to-Sizzle Golden Dish (+125%), and serving payout', () => {
+  const engine = new GameEngine({ rng: createDeterministicRng() });
+  const startCoins = engine.coins;
+
+  engine.tick(0.05);
+  const juicer = engine.stations.find((s) => s.id === 'juicer');
+  assert.ok(juicer.activeOrderId !== null);
+  assert.equal(juicer.isFarmFresh, true);
+
+  engine.tapCookingStation('juicer');
+  engine.tapCookingStation('juicer');
+  const thirdTap = engine.tapCookingStation('juicer');
+  assert.equal(thirdTap.isGolden, true);
+  assert.equal(engine.goldenDishesCooked, 1);
+
+  for (let i = 0; i < 80; i++) engine.tick(0.05);
+  assert.ok(engine.totalDishesServed >= 1);
+  assert.ok(engine.coins > startCoins);
+});
+
+test('6. Honey-Paw Tip Jar accumulates passive & dining tips and collects cleanly', () => {
+  const engine = new GameEngine({ rng: createDeterministicRng() });
+  const initialJar = engine.tipJarCoins;
+  engine.tick(0.25);
+  assert.ok(engine.tipJarCoins > initialJar);
+
+  const coinsBefore = engine.coins;
+  const collected = engine.collectTipJar();
+  assert.ok(collected >= 18);
+  assert.equal(engine.coins, coinsBefore + collected);
+  assert.ok(engine.tipJarCoins < 1);
+});
+
+test('7. Lucky Paw Gift Balloon grants coins, gems, and bonus fresh pantry crops', () => {
+  const engine = new GameEngine({ rng: createDeterministicRng() });
+  engine.balloon = { x: 200, y: 165, vx: 26, seed: 1 };
+  const coinsBefore = engine.coins;
+  const gemsBefore = engine.gems;
+  const pop = engine.tapBalloon();
+  assert.ok(pop);
+  assert.equal(engine.balloon, null);
+  assert.equal(engine.coins, coinsBefore + pop.coinReward);
+  assert.equal(engine.gems, gemsBefore + pop.gemReward);
+});
+
+test('8. Cozy Quests track gameplay actions and replenish upon claiming', () => {
+  const engine = new GameEngine({ rng: createDeterministicRng() });
+  const quest = engine.quests[0];
+  quest.progress = quest.target;
+  assert.ok(engine.getClaimableQuestCount() >= 1);
+
+  const gemsBefore = engine.gems;
+  assert.equal(engine.claimQuest(quest.id), true);
+  assert.equal(engine.questsCompleted, 1);
+  assert.equal(engine.gems, gemsBefore + quest.rewardGems);
+  assert.equal(engine.quests.length, 3);
+});
+
+test('9. Sticker Album: Cat Friend milestones and Recipe Mastery Stars (+15% price/star)', () => {
+  const engine = new GameEngine({ rng: createDeterministicRng() });
+  const price0 = engine.getDishPrice('carrot_juice');
+
+  // Cook 12 Carrot Fizz Juices -> 2 Mastery Stars!
+  engine.recipeServed.carrot_juice = 12;
+  assert.equal(getRecipeMasteryStars(12), 2);
+  const price2 = engine.getDishPrice('carrot_juice');
+  assert.ok(price2 > price0, 'Recipe Mastery stars should boost dish price permanently');
+
+  // Claim Recipe Mastery gems (2 stars * 3 gems = +6 gems)
+  const gemsBefore = engine.gems;
+  assert.equal(engine.claimRecipeMastery('carrot_juice'), true);
+  assert.equal(engine.gems, gemsBefore + 6);
+  assert.equal(engine.claimRecipeMastery('carrot_juice'), false);
+
+  // Cat Friend milestone claim
+  engine.catVisits.calico = 5;
+  const gemsBeforeCat = engine.gems;
+  assert.equal(engine.claimCatMilestone('calico'), true);
+  assert.ok(engine.gems > gemsBeforeCat);
+});
+
+test('10. Chef Wok Toss Mini-Game awards coins, gems, XP, and enters cooldown', () => {
+  const engine = new GameEngine({ rng: createDeterministicRng() });
+  const coinsBefore = engine.coins;
+  const gemsBefore = engine.gems;
+  const res = engine.completeWokMiniGame(3);
+  assert.equal(res.hits, 3);
+  assert.equal(res.rewardGems, 3);
+  assert.ok(engine.coins > coinsBefore);
+  assert.equal(engine.gems, gemsBefore + 3);
+  assert.ok(engine.wokCooldown > 0);
+  assert.equal(engine.completeWokMiniGame(2), null);
+});
+
+test('11. Upgrades, Bumble Hat, Crate Swap, and Crate Fulfillment work end-to-end', () => {
+  const engine = new GameEngine({ rng: createDeterministicRng() });
+  engine.coins = 800;
+  engine.gems = 50;
+
+  assert.equal(engine.upgradeOrUnlockStation('sandwich'), true);
+  assert.equal(engine.unlockNextBed(), true);
+  assert.equal(engine.unlockNextTable(), true);
+  assert.equal(engine.upgradeHelper('tip_jar'), true);
+  assert.equal(engine.tipJarLevel, 2);
+
+  assert.equal(engine.buyOrEquipHat('bee'), true);
+  assert.equal(engine.equippedHat, 'bee');
+
+  const oldCrateId = engine.crateOrders[0].id;
+  assert.equal(engine.swapCrateOrder(oldCrateId), true);
+  assert.notEqual(engine.crateOrders[0].id, oldCrateId);
+
+  const crate = engine.crateOrders[0];
+  for (const item of crate.items) engine.pantry[item.cropId] = item.qty + 1;
+  assert.equal(engine.fulfillCrate(crate.id), true);
+  assert.equal(engine.cratesCompleted, 1);
+});
+
+test('12. Ambiance modes cycle cleanly day -> sunset -> night -> day', () => {
+  const engine = new GameEngine({ rng: createDeterministicRng() });
+  assert.equal(engine.ambiance, 'day');
+  assert.equal(engine.cycleAmbiance(), 'sunset');
+  assert.equal(engine.cycleAmbiance(), 'night');
+  assert.equal(engine.cycleAmbiance(), 'day');
+});
+
+test('13. Save/Load v2 persistence and Offline Idle Earnings catch-up work accurately', () => {
+  const engineA = new GameEngine({ rng: createDeterministicRng() });
+  engineA.coins = 500;
+  engineA.gems = 25;
+  engineA.ambiance = 'night';
+  engineA.recipeServed.carrot_juice = 5;
+  engineA.catVisits.sakura = 3;
+  // Plant an unripe crop on plot 2
+  engineA.plots[2].cropId = 'carrot';
+  engineA.plots[2].progress = 0.2;
+
+  const snapshot = engineA.serialize();
+  snapshot.savedAt = 1_000_000;
+
+  const engineB = new GameEngine({ rng: createDeterministicRng() });
+  // Simulate returning 5 minutes (300,000 ms) later
+  assert.equal(engineB.hydrate(snapshot, { now: 1_300_000 }), true);
+  assert.equal(engineB.ambiance, 'night');
+  assert.equal(engineB.recipeServed.carrot_juice, 5);
+  assert.equal(engineB.catVisits.sakura, 3);
+  assert.equal(engineB.plots[2].progress, 1, 'Crop should ripen during 5-minute offline break');
+  assert.ok(engineB.coins > 500, 'Offline idle bistro coins should be awarded');
+  assert.ok(engineB.pendingWelcomeBack && engineB.pendingWelcomeBack.coinsEarned > 0);
+});
+
+test('14. formatNumber formats cozy currency cleanly', () => {
+  assert.equal(formatNumber(42), '42');
+  assert.equal(formatNumber(1250), '1.25k');
+  assert.equal(formatNumber(28090), '28.1k');
+  assert.equal(formatNumber(1500000), '1.50M');
+});

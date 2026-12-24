@@ -1,0 +1,17 @@
+{
+  "name": "Whisker & Sprout: Cozy Farm Bistro",
+  "short_name": "Whisker & Sprout",
+  "description": "A cozy farm-to-table cat bistro and sprout garden game for kids and adults.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F7E6D8",
+  "theme_color": "#F5A897",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='32' fill='%23F7D9CC'/%3E%3Ccircle cx='64' cy='70' r='36' fill='%23FFF7EE' stroke='%235C3D34' stroke-width='6'/%3E%3Cpolygon points='34,50 42,24 58,42' fill='%23F5A872' stroke='%235C3D34' stroke-width='5' stroke-linejoin='round'/%3E%3Cpolygon points='94,50 86,24 70,42' fill='%23FFF7EE' stroke='%235C3D34' stroke-width='5' stroke-linejoin='round'/%3E%3Ccircle cx='50' cy='68' r='4.5' fill='%235C3D34'/%3E%3Ccircle cx='78' cy='68' r='4.5' fill='%235C3D34'/%3E%3Cpath d='M58 77 Q64 83 70 77' fill='none' stroke='%235C3D34' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E",
+      "sizes": "128x128",
+      "type": "image/svg+xml"
+    }
+  ]
+}
