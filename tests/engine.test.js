@@ -384,3 +384,163 @@ test('21. Next Goal guidance dynamically reflects current player priorities', ()
   engine.boostCharge = 100;
   assert.equal(engine.getNextGoal().action, 'boost');
 });
+
+test('22. 5th Milkshake & Coffee Bar, Station Milestones (Lv.10 gem + multiplier), and Station Stats', () => {
+  const engine = new GameEngine({ rng: createDeterministicRng() });
+  assert.equal(engine.stations.length, 5);
+  const drinkBar = engine.stations.find((s) => s.id === 'drink_bar');
+  assert.ok(drinkBar && drinkBar.unlocked === false);
+
+  engine.coins = 500_000;
+  assert.equal(engine.upgradeOrUnlockStation('drink_bar'), true);
+  assert.equal(drinkBar.unlocked, true);
+  assert.ok(engine.getAvailableRecipes().some((r) => r.id === 'berry_milkshake'));
+
+  // Upgrade to Lv.10 milestone -> awards +2 gems & x1.5 revenue boost
+  const milestoneEvents = [];
+  engine.onEvent = (e) => {
+    if (e.type === 'stationMilestone') milestoneEvents.push(e);
+  };
+  const revLv1 = engine.getDishPrice('berry_milkshake');
+  for (let i = 0; i < 8; i++) {
+    assert.equal(engine.upgradeOrUnlockStation('drink_bar'), true);
+  }
+  const gemsBeforeMilestone = engine.gems;
+  assert.equal(engine.upgradeOrUnlockStation('drink_bar'), true);
+  assert.equal(drinkBar.level, 10);
+  assert.equal(milestoneEvents.length, 1);
+  assert.equal(milestoneEvents[0].milestone.gemReward, 2);
+  assert.ok(engine.gems >= gemsBeforeMilestone + 2);
+  assert.ok(engine.getDishPrice('berry_milkshake') > revLv1 * 3);
+
+  const stats = engine.getStationStats('drink_bar');
+  assert.equal(stats.milestone.activeMult, 1.5);
+  assert.equal(stats.milestone.nextMilestone.level, 25);
+});
+
+test('23. Outdoor Wooden Terrace unlocks terrace tables and waypoint pathing routes through archway', () => {
+  const engine = new GameEngine({ rng: createDeterministicRng() });
+  assert.equal(engine.terraceUnlocked, false);
+  assert.equal(engine.unlockTerrace(), false, 'Should block terrace unlock with insufficient coins');
+
+  engine.coins = 1000;
+  assert.equal(engine.unlockTerrace(), true);
+  assert.equal(engine.terraceUnlocked, true);
+
+  // Path from indoor counter (104, 786) to terrace table (102, 232) must pass through archway (x=274) and terrace gate (x=206)
+  const path = engine._buildPath(104, 786, 102, 232);
+  assert.ok(path.some((p) => p.x === 274 && p.y === 368), 'Should route via indoor archway approach');
+  assert.ok(path.some((p) => p.x === 274 && p.y === 256), 'Should pass through outdoor archway exit');
+  assert.ok(path.some((p) => p.x === 206 && p.y === 228), 'Should enter terrace via terrace gate');
+
+  // Persist terraceUnlocked across serialize/hydrate
+  const snap = engine.serialize();
+  const restored = new GameEngine({ rng: createDeterministicRng() });
+  assert.equal(restored.hydrate(snap), true);
+  assert.equal(restored.terraceUnlocked, true);
+});
+
+test('24. Multi-quantity orders decrement remainingQty per serving until satisfied', () => {
+  const engine = new GameEngine({ rng: createDeterministicRng() });
+  const c = engine.customers[0];
+  c.qty = 3;
+  c.remainingQty = 3;
+  c.state = 'waiting';
+
+  engine._completeServing(c, { isGolden: false, isFarmFresh: true });
+  assert.equal(c.remainingQty, 2);
+  assert.equal(c.state, 'waiting', 'Customer should remain waiting for remaining 2 servings');
+
+  engine._completeServing(c, { isGolden: false, isFarmFresh: true });
+  assert.equal(c.remainingQty, 1);
+  assert.equal(c.state, 'waiting');
+
+  engine._completeServing(c, { isGolden: false, isFarmFresh: true });
+  assert.equal(c.remainingQty, 0);
+  assert.equal(c.state, 'eating', 'Customer eats once all requested servings arrive');
+});
+
+test('25. Non-blocking pantry shortage tracking, quick restock bundle, and 9 Meadow beds (36 plots)', () => {
+  const engine = new GameEngine({ rng: createDeterministicRng() });
+  assert.equal(engine.plots.length, 36, '9 staggered 2x2 beds should yield 36 plots');
+
+  // Deplete carrots -> station still cooks using basic supply and flags non-blocking shortage
+  engine.pantry.carrot = 0;
+  engine.customers[0].recipeId = 'carrot_juice';
+  engine.customers[0].state = 'waiting';
+  assert.equal(engine._assignOrderToStation(engine.customers[0]), true);
+  const juicer = engine.stations.find((s) => s.id === 'juicer');
+  assert.equal(juicer.isFarmFresh, false);
+  assert.equal(engine.pantryShortages.carrot, true);
+
+  // Quick restock clears shortage cleanly
+  engine.coins = 500;
+  assert.equal(engine.buyPantryRestock('carrot', 3), true);
+  assert.equal(engine.pantry.carrot, 3);
+  assert.equal(engine.pantryShortages.carrot, undefined);
+
+  // Unlock all 9 Meadow beds
+  engine.coins = 50_000;
+  while (engine.getNextBedCost() !== null) {
+    assert.equal(engine.unlockNextBed(), true);
+  }
+  assert.equal(engine.bedsUnlocked, 9);
+  assert.equal(engine.getNextBedCost(), null);
+});
+
+test('26. Bistro Growth progress bar tracks stations, indoor tables, terrace, and milestones', () => {
+  const engine = new GameEngine({ rng: createDeterministicRng() });
+  const initial = engine.getBistroGrowthProgress();
+  assert.ok(initial.percent > 0 && initial.percent < 40);
+
+  engine.coins = 5_000_000;
+  for (const st of engine.stations) {
+    if (!st.unlocked) engine.upgradeOrUnlockStation(st.id);
+    for (let i = 0; i < 9; i++) engine.upgradeOrUnlockStation(st.id); // Lv.10 milestone each
+  }
+  engine.unlockTerrace();
+  while (engine.getNextTableCost() !== null) engine.unlockNextTable();
+
+  const maxed = engine.getBistroGrowthProgress();
+  assert.equal(maxed.percent, 100);
+  assert.equal(maxed.terraceUnlocked, true);
+  assert.equal(maxed.unlockedStations, 5);
+});
+
+test('27. Economy safety, corrupt save recovery, and long-running simulation stability (no stuck states)', () => {
+  const engine = new GameEngine({ rng: createDeterministicRng() });
+  // Guard against NaN/Infinity/negative inputs
+  assert.equal(engine.addCoins(NaN), 0);
+  assert.equal(engine.addCoins(Infinity), 0);
+  assert.equal(engine.addCoins(-50), 0);
+  assert.equal(formatNumber(NaN), '0');
+  assert.equal(formatNumber(2_500_000_000), '2.50B');
+
+  // Corrupt numeric fields in save recover cleanly
+  assert.equal(
+    engine.hydrate({ v: 3, coins: NaN, gems: -99, level: 0, bedsUnlocked: 99, tablesUnlocked: -5 }),
+    true
+  );
+  assert.equal(engine.coins, 0);
+  assert.equal(engine.gems, 0);
+  assert.equal(engine.level, 1);
+  assert.equal(engine.bedsUnlocked, 9);
+  assert.equal(engine.tablesUnlocked, 2);
+
+  // Run 120 seconds of simulated bustling Bistro with multiple stations, waiters, and terrace unlocked
+  engine.coins = 10_000;
+  engine.upgradeOrUnlockStation('sandwich');
+  engine.upgradeOrUnlockStation('drink_bar');
+  engine.unlockTerrace();
+  engine.upgradeHelper('waiter');
+
+  for (let i = 0; i < 1200; i++) {
+    engine.tick(0.1);
+  }
+  assert.ok(Number.isFinite(engine.coins) && engine.coins >= 0);
+  assert.ok(engine.totalDishesServed >= 15, `Expected brisk service in 120s, served ${engine.totalDishesServed}`);
+  // Verify no orphaned cooking customers
+  for (const c of engine.customers) {
+    assert.ok(Number.isFinite(c.x) && Number.isFinite(c.y));
+  }
+});

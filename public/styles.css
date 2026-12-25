@@ -1594,6 +1594,424 @@ body[data-ambiance="night"] .scene-switch-btn {
   .sheet-header {
     padding: 8px 12px 6px;
   }
+
+  /* Keep floating rails ultra-clean on desktop where the persistent side deck is open */
+  .hud-rail-left .hud-rail-items {
+    display: none;
+  }
+  .hud-rail-left .rail-collapse-btn {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   Reference-Matched Floating Left/Right HUD Rails, Station Popover & Growth Bar
+   ========================================================================== */
+
+.hud-rail {
+  position: absolute;
+  top: 48px;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.hud-rail-left {
+  left: 8px;
+  align-items: flex-start;
+}
+
+.hud-rail-right {
+  right: 8px;
+  align-items: flex-end;
+}
+
+.hud-rail-items {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.hud-rail-items.collapsed {
+  display: none;
+}
+
+.rail-tile {
+  pointer-events: auto;
+  position: relative;
+  width: 44px;
+  min-height: 44px;
+  padding: 4px 2px 3px;
+  border-radius: 13px;
+  border: 2.3px solid #79534d;
+  background: rgba(255, 243, 223, 0.96);
+  box-shadow: 0 3px 0 rgba(121, 83, 77, 0.34);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  cursor: pointer;
+  color: #79534d;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.15s ease;
+}
+
+.rail-tile:active {
+  transform: translateY(2px) scale(0.96);
+  box-shadow: 0 1px 0 rgba(121, 83, 77, 0.34);
+}
+
+.rail-emoji {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.rail-sub {
+  font-family: var(--font-display);
+  font-size: 8.5px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.rail-boost-tile {
+  background: #fff4cc;
+}
+
+.rail-boost-tile.ready {
+  background: #f4c65d;
+  animation: railPulse 1.3s ease-in-out infinite;
+}
+
+.rail-boost-tile.active {
+  background: #f3b39d;
+}
+
+.rail-farm-tile {
+  background: #e9f4d3;
+}
+
+.rail-collapse-btn {
+  pointer-events: auto;
+  width: 44px;
+  height: 20px;
+  border-radius: 9px;
+  border: 2px solid #79534d;
+  background: rgba(255, 243, 223, 0.95);
+  color: #79534d;
+  font-size: 9px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 0 rgba(121, 83, 77, 0.28);
+}
+
+.rail-dot {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 99px;
+  border: 2px solid #fffdf8;
+  background: #e85c54;
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  box-shadow: 0 2px 4px rgba(121, 83, 77, 0.25);
+}
+
+@keyframes railPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+
+/* Cat Snack Bar-Style Station Upgrade Popover */
+.station-popover {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  width: min(312px, calc(100% - 20px));
+  background: #fff3df;
+  border: 2.8px solid #79534d;
+  border-radius: 20px;
+  padding: 12px;
+  z-index: 26;
+  box-shadow: 0 12px 28px rgba(121, 83, 77, 0.32), 0 4px 0 #c38d70;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  animation: popInCard 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes popInCard {
+  from { opacity: 0; transform: translate(-50%, 10px) scale(0.95); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+.station-popover-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.station-pop-portrait {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.station-pop-titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.station-pop-name {
+  font-family: var(--font-display);
+  font-size: 14.5px;
+  font-weight: 900;
+  color: #79534d;
+  line-height: 1.15;
+}
+
+.station-pop-lv {
+  font-size: 11px;
+  font-weight: 800;
+  color: #9e7368;
+  margin-top: 2px;
+}
+
+.station-pop-close {
+  width: 28px;
+  height: 28px;
+}
+
+.station-pop-milestone {
+  background: #fffdf8;
+  border: 1.8px solid #dfc5ae;
+  border-radius: 12px;
+  padding: 6px 8px;
+}
+
+.station-pop-ms-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #79534d;
+  margin-bottom: 5px;
+}
+
+.station-pop-ms-reward {
+  color: #c87b22;
+}
+
+.station-pop-ms-track {
+  height: 8px;
+  border-radius: 99px;
+  background: #efe0cb;
+  overflow: hidden;
+  border: 1.4px solid #79534d;
+}
+
+.station-pop-ms-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #f4c65d, #f3b39d);
+  border-radius: 99px;
+  transition: width 0.2s ease;
+}
+
+.station-pop-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.station-stat-box {
+  background: #fffdf8;
+  border: 1.8px solid #dfc5ae;
+  border-radius: 12px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.station-stat-lbl {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #9e7368;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.station-stat-val {
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #79534d;
+}
+
+.station-pop-stock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 11px;
+  background: #fdf0da;
+  border: 1.6px dashed #d69d6c;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #79534d;
+}
+
+.station-stock-actions {
+  display: flex;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.mini-pill-btn {
+  padding: 4px 8px;
+  border-radius: 9px;
+  border: 1.8px solid #79534d;
+  background: #a9d4b1;
+  color: #4e342e;
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.mini-pill-btn.restock {
+  background: #f4c65d;
+}
+
+.mini-pill-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.station-pop-btn {
+  width: 100%;
+  padding: 9px 12px !important;
+  font-size: 13px !important;
+  border-radius: 14px !important;
+}
+
+/* Bottom Bistro Growth Progress Bar */
+.bistro-dock-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.bistro-growth-bar {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  row-gap: 3px;
+  align-items: center;
+  background: #fffdf8;
+  border: 2px solid #79534d;
+  border-radius: 13px;
+  padding: 5px 8px;
+  box-shadow: 0 2px 0 rgba(121, 83, 77, 0.2);
+}
+
+.growth-bar-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #79534d;
+}
+
+.growth-bar-next {
+  color: #a6786a;
+  font-size: 9.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.growth-bar-track {
+  grid-column: 1 / 2;
+  height: 8px;
+  border-radius: 99px;
+  background: #efe2cf;
+  border: 1.5px solid #79534d;
+  overflow: hidden;
+}
+
+.growth-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #f4c65d, #a9d4b1);
+  border-radius: 99px;
+  transition: width 0.25s ease;
+}
+
+.growth-expand-btn {
+  grid-column: 2 / 3;
+  grid-row: 1 / 3;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 2px solid #79534d;
+  background: #a9d4b1;
+  color: #4e342e;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #79534d;
+  transition: transform 0.1s ease;
+}
+
+.growth-expand-btn.ready {
+  background: #f4c65d;
+  animation: railPulse 1.4s ease-in-out infinite;
+}
+
+.growth-expand-btn:active {
+  transform: translateY(1.5px);
+}
+
+/* Mobile-safe spacing for rails so small phones never clip */
+@media (max-width: 440px) {
+  .hud-rail {
+    top: 44px;
+    gap: 5px;
+  }
+  .rail-tile {
+    width: 40px;
+    min-height: 40px;
+    border-radius: 11px;
+  }
+  .rail-emoji {
+    font-size: 14.5px;
+  }
+  .rail-sub {
+    font-size: 8px;
+  }
 }
 
 /* Reduced Motion Accessibility */

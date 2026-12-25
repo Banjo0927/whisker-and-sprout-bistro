@@ -66,6 +66,7 @@ namespace WhiskerSprout.Core
         public float tipJarCoins;
         public int bedsUnlocked = 2;
         public int tablesUnlocked = 2;
+        public bool terraceUnlocked;
         public int waiterLevel = 1;
         public int pipLevel = 1;
         public int radishLevel;
@@ -82,6 +83,7 @@ namespace WhiskerSprout.Core
         public List<StringIntPair> catVisits = new List<StringIntPair>();
         public List<StringIntPair> recipeServed = new List<StringIntPair>();
         public List<StringIntPair> prestigePerks = new List<StringIntPair>();
+        public List<StringIntPair> claimedStationMilestones = new List<StringIntPair>();
     }
 
     /// <summary>
@@ -110,6 +112,7 @@ namespace WhiskerSprout.Core
         public float TipJarCoins { get; private set; } = 18f;
         public int BedsUnlocked { get; private set; } = 2;
         public int TablesUnlocked { get; private set; } = 2;
+        public bool TerraceUnlocked { get; private set; }
         public int WaiterLevel { get; private set; } = 1;
         public int PipLevel { get; private set; } = 1;
         public int RadishLevel { get; private set; }
@@ -128,6 +131,7 @@ namespace WhiskerSprout.Core
         public readonly Dictionary<string, int> CatVisits = new Dictionary<string, int>();
         public readonly Dictionary<string, int> RecipeServed = new Dictionary<string, int>();
         public readonly Dictionary<string, int> PrestigePerks = new Dictionary<string, int>();
+        public readonly Dictionary<string, int> ClaimedStationMilestones = new Dictionary<string, int>();
 
         public OfflineSummary PendingWelcomeBack { get; private set; }
 
@@ -135,6 +139,8 @@ namespace WhiskerSprout.Core
         public event Action<int> OnLevelUp;
         public event Action<string, int, bool> OnCropHarvested;
         public event Action<string> OnDecorUnlocked;
+        public event Action<string, StationMilestoneDef> OnStationMilestone;
+        public event Action OnTerraceUnlocked;
         public event Action<SeasonDef, int> OnSeasonalPrestige;
         public event Action<OfflineSummary> OnOfflineProgressReady;
 
@@ -166,6 +172,7 @@ namespace WhiskerSprout.Core
             TipJarCoins = 18f;
             BedsUnlocked = 2;
             TablesUnlocked = 2;
+            TerraceUnlocked = false;
             WaiterLevel = 1;
             PipLevel = 1;
             RadishLevel = 0;
@@ -198,8 +205,11 @@ namespace WhiskerSprout.Core
             PrestigePerks.Clear();
             foreach (var perk in GameCatalog.PrestigePerks) PrestigePerks[perk.id] = 0;
 
+            ClaimedStationMilestones.Clear();
+            foreach (var s in GameCatalog.Stations) ClaimedStationMilestones[s.id] = 0;
+
             Plots.Clear();
-            for (int bed = 0; bed < 6; bed++)
+            for (int bed = 0; bed < GameCatalog.BedUnlockCosts.Length; bed++)
             {
                 for (int slot = 0; slot < 4; slot++)
                 {
@@ -315,17 +325,98 @@ namespace WhiskerSprout.Core
             var rec = GameCatalog.GetRecipe(recipeId);
             if (rec == null) return 20;
             var st = Stations.Find(s => s.id == rec.stationId);
-            float stMult = 1f + ((st?.level ?? 1) - 1) * 0.35f;
+            int stLv = st?.level ?? 1;
+            float stMult = 1f + (stLv - 1) * 0.32f;
+            float msMult = GameCatalog.GetStationMilestoneMultiplier(stLv);
             int stars = GameCatalog.GetRecipeMasteryStars(RecipeServed.TryGetValue(recipeId, out int c) ? c : 0);
             float masteryMult = 1f + stars * 0.15f;
             float featuredMult = FeaturedMenu.Contains(recipeId) ? 1.15f : 1f;
 
-            double price = rec.basePrice * stMult * masteryMult * featuredMult * GetCoinMultiplier();
+            double price = rec.basePrice * stMult * msMult * masteryMult * featuredMult * GetCoinMultiplier();
             if (includeCombo) price *= GetComboMultiplier();
             if (isFarmFresh) price *= 1.5;
             if (isGolden) price *= 2.25;
             if (isVip) price *= 2.2;
             return Math.Max(1, (int)Math.Round(price));
+        }
+
+        public int? GetStationUpgradeCost(string stationId)
+        {
+            var st = Stations.Find(s => s.id == stationId);
+            var def = GameCatalog.GetStation(stationId);
+            if (st == null || def == null) return null;
+            if (!st.unlocked) return def.unlockCost;
+            if (st.level >= GameCatalog.StationMaxLevel) return null;
+            double exp = st.level <= 15 ? 1.24 : 1.18;
+            return Math.Max(1, (int)Math.Round(def.baseUpgradeCost * Math.Pow(exp, st.level - 1)));
+        }
+
+        public bool UpgradeOrUnlockStation(string stationId)
+        {
+            var st = Stations.Find(s => s.id == stationId);
+            int? cost = GetStationUpgradeCost(stationId);
+            if (st == null || !cost.HasValue || Coins < cost.Value) return false;
+            Coins = Math.Max(0, Coins - cost.Value);
+            if (!st.unlocked)
+            {
+                st.unlocked = true;
+                st.level = 1;
+                AddXp(25);
+            }
+            else
+            {
+                st.level = Math.Min(GameCatalog.StationMaxLevel, st.level + 1);
+                AddXp(15);
+                int achieved = GameCatalog.GetStationMilestoneCount(st.level);
+                int prev = ClaimedStationMilestones.TryGetValue(stationId, out int v) ? v : 0;
+                if (achieved > prev)
+                {
+                    ClaimedStationMilestones[stationId] = achieved;
+                    var ms = GameCatalog.StationMilestones[achieved - 1];
+                    Gems += ms.gemReward;
+                    OnStationMilestone?.Invoke(stationId, ms);
+                }
+            }
+            OnStateChanged?.Invoke();
+            return true;
+        }
+
+        public bool UnlockTerrace()
+        {
+            if (TerraceUnlocked || Coins < GameCatalog.TerraceUnlockCost) return false;
+            Coins = Math.Max(0, Coins - GameCatalog.TerraceUnlockCost);
+            TerraceUnlocked = true;
+            AddXp(45);
+            OnTerraceUnlocked?.Invoke();
+            OnStateChanged?.Invoke();
+            return true;
+        }
+
+        public bool BuyPantryRestock(string cropId, int qty = 3)
+        {
+            var crop = GameCatalog.GetCrop(cropId);
+            if (crop == null || crop.unlockLevel > Level) return false;
+            int bundleCost = Math.Max(12, (int)Math.Round(crop.sellValue * qty * 1.15));
+            if (Coins < bundleCost) return false;
+            Coins = Math.Max(0, Coins - bundleCost);
+            Pantry[cropId] = (Pantry.TryGetValue(cropId, out int cur) ? cur : 0) + qty;
+            OnStateChanged?.Invoke();
+            return true;
+        }
+
+        public int GetBistroGrowthPercent()
+        {
+            int unlockedStations = 0;
+            int milestonesHit = 0;
+            foreach (var st in Stations)
+            {
+                if (!st.unlocked) continue;
+                unlockedStations++;
+                milestonesHit += GameCatalog.GetStationMilestoneCount(st.level);
+            }
+            int totalSteps = GameCatalog.Stations.Length + 6 + 1 + 5;
+            int completed = unlockedStations + Math.Min(6, TablesUnlocked) + (TerraceUnlocked ? 1 : 0) + Math.Min(5, milestonesHit);
+            return Math.Min(100, (int)Math.Round((completed * 100.0) / totalSteps));
         }
 
         // --- Core Actions ---
@@ -627,6 +718,7 @@ namespace WhiskerSprout.Core
                 tipJarCoins = TipJarCoins,
                 bedsUnlocked = BedsUnlocked,
                 tablesUnlocked = TablesUnlocked,
+                terraceUnlocked = TerraceUnlocked,
                 waiterLevel = WaiterLevel,
                 pipLevel = PipLevel,
                 radishLevel = RadishLevel,
@@ -644,12 +736,13 @@ namespace WhiskerSprout.Core
             foreach (var kv in CatVisits) data.catVisits.Add(new StringIntPair { key = kv.Key, value = kv.Value });
             foreach (var kv in RecipeServed) data.recipeServed.Add(new StringIntPair { key = kv.Key, value = kv.Value });
             foreach (var kv in PrestigePerks) data.prestigePerks.Add(new StringIntPair { key = kv.Key, value = kv.Value });
+            foreach (var kv in ClaimedStationMilestones) data.claimedStationMilestones.Add(new StringIntPair { key = kv.Key, value = kv.Value });
             return data;
         }
 
         public bool Hydrate(BistroSaveData data, long? nowUnixMs = null)
         {
-            if (data == null || data.v < 1 || data.v > 3) return false;
+            if (data == null || data.v < 1 || data.v > 4) return false;
 
             Ambiance = (AmbianceMode)Math.Clamp(data.ambiance, 0, 2);
             Coins = Math.Max(0, data.coins);
@@ -663,8 +756,9 @@ namespace WhiskerSprout.Core
             BoostCharge = Math.Clamp(data.boostCharge, 0f, 100f);
             TipJarLevel = Math.Max(1, data.tipJarLevel);
             TipJarCoins = Math.Clamp(data.tipJarCoins, 0f, GetTipJarCap());
-            BedsUnlocked = Math.Clamp(data.bedsUnlocked, 2, 6);
+            BedsUnlocked = Math.Clamp(data.bedsUnlocked, 2, GameCatalog.BedUnlockCosts.Length);
             TablesUnlocked = Math.Clamp(data.tablesUnlocked, 2, 6);
+            TerraceUnlocked = data.terraceUnlocked;
             WaiterLevel = Math.Max(1, data.waiterLevel);
             PipLevel = Math.Max(0, data.pipLevel);
             RadishLevel = Math.Max(0, data.radishLevel);
@@ -692,6 +786,7 @@ namespace WhiskerSprout.Core
             if (data.catVisits != null) foreach (var p in data.catVisits) CatVisits[p.key] = Math.Max(0, p.value);
             if (data.recipeServed != null) foreach (var p in data.recipeServed) RecipeServed[p.key] = Math.Max(0, p.value);
             if (data.prestigePerks != null) foreach (var p in data.prestigePerks) PrestigePerks[p.key] = Math.Max(0, p.value);
+            if (data.claimedStationMilestones != null) foreach (var p in data.claimedStationMilestones) ClaimedStationMilestones[p.key] = Math.Max(0, p.value);
 
             long now = nowUnixMs ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             if (data.savedAtUnixMs > 0 && now > data.savedAtUnixMs)

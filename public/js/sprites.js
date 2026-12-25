@@ -1,6 +1,32 @@
 import { CAT_BREEDS } from './data.js';
 
-export const INK = '#5C3D34';
+export const INK = '#79534D';
+
+const _spriteCache = new Map();
+
+export function drawCachedSprite(ctx, key, x, y, w, h, anchorX, anchorY, drawFn) {
+  if (typeof document === 'undefined') {
+    ctx.save();
+    ctx.translate(x, y);
+    drawFn(ctx);
+    ctx.restore();
+    return;
+  }
+  let entry = _spriteCache.get(key);
+  if (!entry) {
+    const scale = 2;
+    const c = document.createElement('canvas');
+    c.width = Math.ceil(w * scale);
+    c.height = Math.ceil(h * scale);
+    const sctx = c.getContext('2d');
+    sctx.scale(scale, scale);
+    sctx.translate(anchorX, anchorY);
+    drawFn(sctx);
+    entry = { canvas: c, w, h, anchorX, anchorY };
+    _spriteCache.set(key, entry);
+  }
+  ctx.drawImage(entry.canvas, x - entry.anchorX, y - entry.anchorY, entry.w, entry.h);
+}
 
 export function roundRectPath(ctx, x, y, w, h, r) {
   const rad = Math.min(r, w / 2, h / 2);
@@ -15,7 +41,7 @@ export function roundRectPath(ctx, x, y, w, h, r) {
 
 export function drawShadow(ctx, x, y, rx, ry) {
   ctx.save();
-  ctx.fillStyle = 'rgba(92, 61, 52, 0.16)';
+  ctx.fillStyle = 'rgba(121, 83, 77, 0.16)';
   ctx.beginPath();
   ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
   ctx.fill();
@@ -171,17 +197,30 @@ export function drawCat(ctx, {
   hatId = null,
   happy = false,
   isWalking = false,
+  isEating = false,
+  isCooking = false,
+  facing = 'front',
   carryingRecipeId = null,
   carryingGolden = false,
 }) {
   const breed = CAT_BREEDS.find((b) => b.id === breedId) || CAT_BREEDS[0];
   const seed = x * 0.13 + breed.id.length * 1.7;
-  const walkBob = isWalking ? Math.abs(Math.sin(time * 10.5)) * 3.8 : Math.sin(time * 2.8 + seed) * 1.1;
-  const walkTilt = isWalking ? Math.sin(time * 10.5) * 0.065 : Math.sin(time * 1.9 + seed) * 0.015;
-  const breath = Math.sin(time * 2.8 + seed) * 0.028;
+  const isBack = facing === 'back';
+  const flipX = facing === 'left' ? -1 : 1;
+  const walkBob = isWalking
+    ? Math.abs(Math.sin(time * 10.5)) * 3.8
+    : isCooking
+      ? Math.abs(Math.sin(time * 9.0 + seed)) * 2.4
+      : Math.sin(time * 2.8 + seed) * 1.0;
+  const walkTilt = isWalking
+    ? Math.sin(time * 10.5) * 0.07
+    : isCooking
+      ? Math.sin(time * 9.0 + seed) * 0.045
+      : Math.sin(time * 1.9 + seed) * 0.015;
+  const breath = Math.sin(time * 2.8 + seed) * 0.025;
   const bounceWave = bounce > 0 ? Math.sin(bounce * Math.PI) : 0;
   const bounceLift = bounceWave * 10;
-  const scaleX = scale * (1 - bounceWave * 0.13 + breath * 0.6);
+  const scaleX = scale * flipX * (1 - bounceWave * 0.13 + breath * 0.6);
   const scaleY = scale * (1 + bounceWave * 0.15 - breath);
 
   ctx.save();
@@ -190,30 +229,33 @@ export function drawCat(ctx, {
   ctx.rotate(walkTilt);
   ctx.scale(scaleX, scaleY);
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 2.6;
+  ctx.lineWidth = 2.5;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  // Wagging tail
-  const tailWag = Math.sin(time * 5.2 + x * 0.1) * 4.5;
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 7.5;
-  ctx.beginPath();
-  ctx.moveTo(12, 8);
-  ctx.quadraticCurveTo(21, 5 + tailWag * 0.5, 20, -4 + tailWag);
-  ctx.stroke();
-  ctx.strokeStyle = breed.ear;
-  ctx.lineWidth = 3.6;
-  ctx.beginPath();
-  ctx.moveTo(12, 8);
-  ctx.quadraticCurveTo(21, 5 + tailWag * 0.5, 20, -4 + tailWag);
-  ctx.stroke();
+  const tailWag = Math.sin(time * 5.2 + seed) * 4.5;
+
+  // Tail behind body when facing front/left/right
+  if (!isBack) {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 7.4;
+    ctx.beginPath();
+    ctx.moveTo(12, 8);
+    ctx.quadraticCurveTo(21, 5 + tailWag * 0.5, 20, -4 + tailWag);
+    ctx.stroke();
+    ctx.strokeStyle = breed.ear;
+    ctx.lineWidth = 3.6;
+    ctx.beginPath();
+    ctx.moveTo(12, 8);
+    ctx.quadraticCurveTo(21, 5 + tailWag * 0.5, 20, -4 + tailWag);
+    ctx.stroke();
+  }
 
   // VIP Lion Mane behind head (King Leo)
   if (breed.id === 'lion_vip') {
     ctx.fillStyle = '#D98043';
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 2.4;
     for (let i = 0; i < 10; i++) {
       const a = (i / 10) * Math.PI * 2;
       ctx.beginPath();
@@ -227,7 +269,7 @@ export function drawCat(ctx, {
   const twitchPhase = (time + seed * 1.9) % 5.8;
   const rightEarTwitch = twitchPhase < 0.22 ? Math.sin((twitchPhase / 0.22) * Math.PI) * 2.4 : 0;
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 2.5;
+  ctx.lineWidth = 2.4;
   // Left ear
   ctx.fillStyle = breed.ear;
   ctx.beginPath();
@@ -247,7 +289,7 @@ export function drawCat(ctx, {
   ctx.fill();
   ctx.stroke();
 
-  // Chubby bean body + head (classic adorable chibi cat silhouette)
+  // Chubby bean body + head (classic adorable chibi cat silhouette matching References 1 & 2)
   ctx.fillStyle = breed.body;
   ctx.beginPath();
   ctx.moveTo(-15, 2);
@@ -259,7 +301,7 @@ export function drawCat(ctx, {
   ctx.fill();
   ctx.stroke();
 
-  // Breed markings
+  // Breed markings (including stripes for tabby, gray_striped, brown_tabby!)
   if (breed.id === 'calico') {
     ctx.fillStyle = breed.ear;
     ctx.beginPath();
@@ -269,22 +311,32 @@ export function drawCat(ctx, {
     ctx.beginPath();
     ctx.arc(9, 4, 5.5, 0, Math.PI * 2);
     ctx.fill();
-  } else if (breed.id === 'tabby') {
+  } else if (breed.id === 'tabby' || breed.striped) {
     ctx.strokeStyle = breed.patch;
     ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.moveTo(-4, -15); ctx.lineTo(-4, -11);
-    ctx.moveTo(0, -16); ctx.lineTo(0, -10);
-    ctx.moveTo(4, -15); ctx.lineTo(4, -11);
+    if (isBack) {
+      // Cute horizontal back stripes like References 1 & 2!
+      ctx.moveTo(-10, -6); ctx.lineTo(-2, -4);
+      ctx.moveTo(-11, 0); ctx.lineTo(-1, 2);
+      ctx.moveTo(-9, 6); ctx.lineTo(0, 7);
+      ctx.moveTo(4, -5); ctx.lineTo(11, -7);
+      ctx.moveTo(3, 1); ctx.lineTo(11, 0);
+    } else {
+      ctx.moveTo(-4, -15); ctx.lineTo(-4, -11);
+      ctx.moveTo(0, -16); ctx.lineTo(0, -10);
+      ctx.moveTo(4, -15); ctx.lineTo(4, -11);
+      ctx.moveTo(-14, -2); ctx.lineTo(-10, -1);
+      ctx.moveTo(14, -2); ctx.lineTo(10, -1);
+    }
     ctx.stroke();
-  } else if (breed.id === 'tuxedo' || breed.id === 'chef_truffle') {
+  } else if (!isBack && (breed.id === 'tuxedo' || breed.id === 'chef_truffle')) {
     ctx.fillStyle = breed.belly;
     ctx.beginPath();
     ctx.ellipse(0, 7, 9, 7, 0, 0, Math.PI * 2);
     ctx.fill();
     if (breed.id === 'chef_truffle') {
-      // Dapper golden bowtie for VIP Sir Truffle
-      ctx.fillStyle = '#FFD449';
+      ctx.fillStyle = '#F4C65D';
       ctx.strokeStyle = INK;
       ctx.lineWidth = 1.8;
       ctx.beginPath();
@@ -294,7 +346,6 @@ export function drawCat(ctx, {
       ctx.stroke();
     }
   } else if (breed.id === 'sakura') {
-    // Little pink blossom flower by ear
     ctx.fillStyle = '#FF90B3';
     ctx.strokeStyle = INK;
     ctx.lineWidth = 1.6;
@@ -308,101 +359,132 @@ export function drawCat(ctx, {
     ctx.fill();
   }
 
-  // Apron for chefs / waiters (inspired by Image 2 red chef aprons!)
+  // Apron for chefs / waiters (soft pastel green or coral matching References 1 & 2!)
   if (apronColor) {
     ctx.fillStyle = apronColor;
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = 2.1;
     roundRectPath(ctx, -12, 3, 24, 11, 5);
     ctx.fill();
     ctx.stroke();
-    // Cute little bowtie!
-    ctx.fillStyle = '#FFE478';
-    ctx.beginPath();
-    ctx.moveTo(0, 2); ctx.lineTo(-5, -1); ctx.lineTo(-5, 5); ctx.closePath();
-    ctx.moveTo(0, 2); ctx.lineTo(5, -1); ctx.lineTo(5, 5); ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    if (!isBack) {
+      ctx.fillStyle = '#F4C65D';
+      ctx.beginPath();
+      ctx.moveTo(0, 2); ctx.lineTo(-5, -1); ctx.lineTo(-5, 5); ctx.closePath();
+      ctx.moveTo(0, 2); ctx.lineTo(5, -1); ctx.lineTo(5, 5); ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
   }
 
-  // Little paws
+  // Little paws with alternating walk step animation!
+  const leftStep = isWalking ? Math.sin(time * 10.5) * 2.2 : 0;
+  const rightStep = isWalking ? -Math.sin(time * 10.5) * 2.2 : 0;
   ctx.fillStyle = breed.belly;
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 2.2;
+  ctx.lineWidth = 2.1;
   ctx.beginPath();
-  ctx.arc(-7, 13, 3.6, 0, Math.PI * 2);
-  ctx.arc(7, 13, 3.6, 0, Math.PI * 2);
+  ctx.arc(-7, 13 + leftStep, 3.5, 0, Math.PI * 2);
+  ctx.arc(7, 13 + rightStep, 3.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Rosy cheeks
-  ctx.fillStyle = breed.cheek;
-  ctx.globalAlpha = 0.72;
-  ctx.beginPath();
-  ctx.ellipse(-9, -1, 3.2, 2, 0, 0, Math.PI * 2);
-  ctx.ellipse(9, -1, 3.2, 2, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalAlpha = 1;
-
-  // Eyes (with natural blinking & cute specular eye sparkles!) & "w" mouth
-  const isBlinking = !happy && time > 0 && ((time + seed) % 4.3) < 0.13;
-  ctx.strokeStyle = INK;
-  ctx.fillStyle = INK;
-  ctx.lineWidth = 2.1;
-  if (happy) {
+  if (isBack) {
+    // Back-facing curled fluffy tail resting over back (iconic Cat Snack Bar detail!)
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 7.6;
     ctx.beginPath();
-    ctx.arc(-6, -5, 2.7, Math.PI, 0);
+    ctx.moveTo(-2, 11);
+    ctx.quadraticCurveTo(-11 + tailWag * 0.45, 5, -7 + tailWag * 0.65, -3);
     ctx.stroke();
+    ctx.strokeStyle = breed.ear;
+    ctx.lineWidth = 3.8;
     ctx.beginPath();
-    ctx.arc(6, -5, 2.7, Math.PI, 0);
-    ctx.stroke();
-  } else if (isBlinking) {
-    ctx.beginPath();
-    ctx.moveTo(-8.5, -5); ctx.lineTo(-3.5, -5);
-    ctx.moveTo(3.5, -5); ctx.lineTo(8.5, -5);
+    ctx.moveTo(-2, 11);
+    ctx.quadraticCurveTo(-11 + tailWag * 0.45, 5, -7 + tailWag * 0.65, -3);
     ctx.stroke();
   } else {
+    // Rosy cheeks
+    ctx.fillStyle = breed.cheek;
+    ctx.globalAlpha = 0.72;
     ctx.beginPath();
-    ctx.arc(-6, -5, 2.2, 0, Math.PI * 2);
-    ctx.arc(6, -5, 2.2, 0, Math.PI * 2);
+    ctx.ellipse(-9, -1, 3.2, 2, 0, 0, Math.PI * 2);
+    ctx.ellipse(9, -1, 3.2, 2, 0, 0, Math.PI * 2);
     ctx.fill();
-    // Tiny storybook specular eye shine
-    ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath();
-    ctx.arc(-6.7, -5.8, 0.8, 0, Math.PI * 2);
-    ctx.arc(5.3, -5.8, 0.8, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // Eyes (with blinking, happy arcs, eating yum-eyes, & specular sparkles!)
+    const isBlinking = !happy && !isEating && time > 0 && ((time + seed) % 4.3) < 0.13;
+    ctx.strokeStyle = INK;
     ctx.fillStyle = INK;
+    ctx.lineWidth = 2.0;
+    if (happy || isEating) {
+      ctx.beginPath();
+      ctx.arc(-6, -5, 2.7, Math.PI, 0);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(6, -5, 2.7, Math.PI, 0);
+      ctx.stroke();
+    } else if (isBlinking) {
+      ctx.beginPath();
+      ctx.moveTo(-8.5, -5); ctx.lineTo(-3.5, -5);
+      ctx.moveTo(3.5, -5); ctx.lineTo(8.5, -5);
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.arc(-6, -5, 2.2, 0, Math.PI * 2);
+      ctx.arc(6, -5, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.arc(-6.7, -5.8, 0.8, 0, Math.PI * 2);
+      ctx.arc(5.3, -5.8, 0.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = INK;
+    }
+
+    // "w" kitty mouth (or happy munching mouth while eating!)
+    if (isEating && Math.sin(time * 12) > 0) {
+      ctx.fillStyle = '#F28A8A';
+      ctx.beginPath();
+      ctx.arc(0, 0.5, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(-3.2, -1.2);
+      ctx.quadraticCurveTo(-1.6, 1.2, 0, -0.8);
+      ctx.quadraticCurveTo(1.6, 1.2, 3.2, -1.2);
+      ctx.stroke();
+    }
   }
-  ctx.beginPath();
-  ctx.moveTo(-3.2, -1.2);
-  ctx.quadraticCurveTo(-1.6, 1.2, 0, -0.8);
-  ctx.quadraticCurveTo(1.6, 1.2, 3.2, -1.2);
-  ctx.stroke();
 
   // Optional hat
   if (hatId && hatId !== 'none') {
     drawHat(ctx, hatId, 0, -18, 0.92);
   }
 
-  // Carrying dish on tray (just like Images 1 & 2!)
+  // Carrying dish on tray (just like References 1 & 2!)
   if (carryingRecipeId) {
+    ctx.save();
+    // Un-flip dish icon so it doesn't look mirrored when walking left
+    if (flipX < 0) ctx.scale(-1, 1);
+    const trayY = isBack ? -20 : -18;
     if (carryingGolden) {
-      ctx.save();
-      ctx.fillStyle = 'rgba(255, 212, 73, 0.45)';
+      ctx.fillStyle = 'rgba(244, 198, 93, 0.45)';
       ctx.beginPath();
-      ctx.arc(0, -25, 16, 0, Math.PI * 2);
+      ctx.arc(0, trayY - 6, 16, 0, Math.PI * 2);
       ctx.fill();
-      ctx.restore();
     }
     ctx.fillStyle = '#FFF9EE';
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = 2.1;
     ctx.beginPath();
-    ctx.ellipse(0, -19, 13, 4.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, trayY, 13, 4.5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    drawDishIcon(ctx, carryingRecipeId, 0, -25, 0.85, carryingGolden);
+    drawDishIcon(ctx, carryingRecipeId, 0, trayY - 6, 0.85, carryingGolden);
+    ctx.restore();
   }
 
   ctx.restore();
@@ -791,6 +873,83 @@ export function drawDishIcon(ctx, recipeId, x, y, scale = 1, isGolden = false) {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+  } else if (recipeId === 'berry_milkshake') {
+    // Tall creamy milkshake glass with whipped top, cherry & straw (exact match to References 1 & 2!)
+    // Straw
+    ctx.strokeStyle = '#E56D78';
+    ctx.lineWidth = 2.1;
+    ctx.beginPath();
+    ctx.moveTo(-2, -6);
+    ctx.lineTo(-5, -13);
+    ctx.stroke();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.1;
+    // Tall tulip glass
+    ctx.fillStyle = '#FFFDF8';
+    ctx.beginPath();
+    ctx.moveTo(-6.5, -5);
+    ctx.lineTo(6.5, -5);
+    ctx.lineTo(4.2, 7.5);
+    ctx.lineTo(-4.2, 7.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Pastel strawberry cream swirl inside
+    ctx.fillStyle = '#F5C4C8';
+    ctx.beginPath();
+    ctx.moveTo(-5.2, -2);
+    ctx.lineTo(5.2, -2);
+    ctx.lineTo(3.6, 6.2);
+    ctx.lineTo(-3.6, 6.2);
+    ctx.closePath();
+    ctx.fill();
+    // Pedestal base
+    ctx.fillStyle = '#FFFDF8';
+    ctx.beginPath();
+    ctx.ellipse(0, 9.5, 5.5, 2.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Whipped cream puff
+    ctx.fillStyle = '#FFF9EE';
+    ctx.beginPath();
+    ctx.arc(0, -5.5, 5.5, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Bright ruby cherry on top
+    ctx.fillStyle = '#E8535B';
+    ctx.beginPath();
+    ctx.arc(1, -9.5, 2.7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else if (recipeId === 'catpuccino') {
+    // Cozy cream coffee mug with kitty-ear latte foam art!
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.1;
+    // Handle
+    ctx.beginPath();
+    ctx.arc(8, 1, 3.8, -Math.PI * 0.5, Math.PI * 0.5);
+    ctx.stroke();
+    // Mug body
+    ctx.fillStyle = '#FFF3DF';
+    roundRectPath(ctx, -8.5, -5, 16, 14, 5);
+    ctx.fill();
+    ctx.stroke();
+    // Coffee surface + cat foam
+    ctx.fillStyle = '#B87C58';
+    ctx.beginPath();
+    ctx.ellipse(-0.5, -4.5, 7, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FFFDF8';
+    ctx.beginPath();
+    ctx.arc(-0.5, -5.5, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    // Tiny latte art cat ears
+    ctx.beginPath();
+    ctx.moveTo(-3.5, -7); ctx.lineTo(-4, -10.5); ctx.lineTo(-1, -8.2);
+    ctx.moveTo(2.5, -7); ctx.lineTo(3, -10.5); ctx.lineTo(0, -8.2);
+    ctx.fill();
   }
 
   ctx.restore();
@@ -923,59 +1082,95 @@ export function drawPastelTree(ctx, x, y, scale = 1) {
 }
 
 export function drawGardenShed(ctx, x, y) {
-  ctx.save();
-  ctx.translate(x, y);
-  drawShadow(ctx, 0, 26, 30, 8);
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 2.6;
-  ctx.lineJoin = 'round';
+  drawCachedSprite(ctx, 'garden_shed_v4', x, y, 108, 104, 54, 58, (sctx) => {
+    drawShadow(sctx, 0, 27, 32, 8);
+    sctx.strokeStyle = INK;
+    sctx.lineWidth = 2.4;
+    sctx.lineJoin = 'round';
+    sctx.lineCap = 'round';
 
-  // Shed body
-  ctx.fillStyle = '#C9A17E';
-  roundRectPath(ctx, -24, -14, 48, 38, 6);
-  ctx.fill();
-  ctx.stroke();
+    // Little wooden feet
+    sctx.fillStyle = '#B88964';
+    roundRectPath(sctx, -20, 20, 10, 6, 3);
+    sctx.fill();
+    sctx.stroke();
+    roundRectPath(sctx, 10, 20, 10, 6, 3);
+    sctx.fill();
+    sctx.stroke();
 
-  // Slanted roof
-  ctx.fillStyle = '#B88964';
-  ctx.beginPath();
-  ctx.moveTo(-29, -12);
-  ctx.lineTo(0, -34);
-  ctx.lineTo(29, -12);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
+    // Shed body
+    sctx.fillStyle = '#C9A17E';
+    roundRectPath(sctx, -25, -14, 50, 38, 6);
+    sctx.fill();
+    sctx.stroke();
 
-  // Inner alcove with tools (trowel & pot)
-  ctx.fillStyle = '#9D7557';
-  roundRectPath(ctx, -15, -4, 30, 24, 4);
-  ctx.fill();
-  ctx.stroke();
+    // Inner open cupboard alcove
+    sctx.fillStyle = '#A67C5E';
+    roundRectPath(sctx, -18, -4, 34, 24, 4);
+    sctx.fill();
+    sctx.stroke();
 
-  // Little trowel
-  ctx.fillStyle = '#9EB0B8';
-  roundRectPath(ctx, -10, 6, 8, 10, 3);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#F2D28B';
-  ctx.fillRect(-7.5, -1, 3, 8);
-  ctx.strokeRect(-7.5, -1, 3, 8);
+    // Silver trowel
+    sctx.fillStyle = '#9EB0B8';
+    roundRectPath(sctx, -14, 7, 8, 10, 3);
+    sctx.fill();
+    sctx.stroke();
+    sctx.fillStyle = '#F2D28B';
+    sctx.fillRect(-11.5, -1, 3, 9);
+    sctx.strokeRect(-11.5, -1, 3, 9);
 
-  // Cute white pot
-  ctx.fillStyle = '#FFF8EE';
-  roundRectPath(ctx, 1, 5, 11, 11, 3);
-  ctx.fill();
-  ctx.stroke();
+    // Stacked white watering pot / twine roll
+    sctx.fillStyle = '#FFF8EE';
+    roundRectPath(sctx, -2, 5, 13, 12, 3);
+    sctx.fill();
+    sctx.stroke();
+    sctx.strokeStyle = 'rgba(121,83,77,0.35)';
+    sctx.beginPath();
+    sctx.moveTo(-1, 10); sctx.lineTo(10, 10);
+    sctx.stroke();
+    sctx.strokeStyle = INK;
 
-  // Climbing vines (matching Image 3!)
-  ctx.fillStyle = '#89C45E';
-  [[-22, -6], [-18, -14], [19, -12], [23, -4]].forEach(([vx, vy]) => {
-    ctx.beginPath();
-    ctx.arc(vx, vy, 5.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    // Swung-open cupboard door on right with hanging yellow gardening gloves (Reference 3!)
+    sctx.fillStyle = '#C39471';
+    roundRectPath(sctx, 16, -6, 12, 27, 3);
+    sctx.fill();
+    sctx.stroke();
+    // Hanging yellow gloves
+    sctx.fillStyle = '#F7DC6F';
+    sctx.beginPath();
+    sctx.arc(22, 5, 4.8, 0, Math.PI * 2);
+    sctx.fill();
+    sctx.stroke();
+    sctx.beginPath();
+    sctx.arc(20, 9, 2.2, 0, Math.PI * 2);
+    sctx.arc(24, 9, 2.2, 0, Math.PI * 2);
+    sctx.fill();
+
+    // Slanted wooden roof
+    sctx.fillStyle = '#B88964';
+    sctx.beginPath();
+    sctx.moveTo(-30, -12);
+    sctx.lineTo(0, -34);
+    sctx.lineTo(30, -12);
+    sctx.closePath();
+    sctx.fill();
+    sctx.stroke();
+    // Little roof knob
+    sctx.fillStyle = '#E0BC99';
+    sctx.beginPath();
+    sctx.arc(0, -19, 2.6, 0, Math.PI * 2);
+    sctx.fill();
+    sctx.stroke();
+
+    // Climbing leafy vines on both sides (Reference 3!)
+    sctx.fillStyle = '#89C45E';
+    [[-24, -4], [-20, -14], [-26, 4], [17, -12], [22, -16]].forEach(([vx, vy]) => {
+      sctx.beginPath();
+      sctx.arc(vx, vy, 5.2, 0, Math.PI * 2);
+      sctx.fill();
+      sctx.stroke();
+    });
   });
-  ctx.restore();
 }
 
 export function drawBambooWell(ctx, x, y, time = 0) {
@@ -1184,6 +1379,346 @@ export function drawLuckyBalloon(ctx, x, y, time = 0) {
   ctx.fill();
 
   drawStarSparkle(ctx, 16, -18, 4.5, '#FFE46B');
+  ctx.restore();
+}
+
+export function drawBistroSignboard(ctx, x, y, time = 0) {
+  // Original lighted pastel signboard inspired by References 1 & 2 (right of archway!)
+  drawCachedSprite(ctx, 'bistro_signboard_v4', x, y, 88, 124, 44, 62, (sctx) => {
+    drawShadow(sctx, 0, 44, 34, 8);
+    sctx.strokeStyle = INK;
+    sctx.lineWidth = 2.4;
+    sctx.lineJoin = 'round';
+    sctx.lineCap = 'round';
+
+    // Standing frame base & metal cap
+    sctx.fillStyle = '#D8B394';
+    roundRectPath(sctx, -32, -46, 64, 88, 8);
+    sctx.fill();
+    sctx.stroke();
+
+    // Warm cream & butter-yellow illuminated poster backdrop
+    const grad = sctx.createLinearGradient(0, -40, 0, 36);
+    grad.addColorStop(0, '#FFF6CC');
+    grad.addColorStop(0.58, '#FFE9A8');
+    grad.addColorStop(1, '#F5C4C8');
+    sctx.fillStyle = grad;
+    roundRectPath(sctx, -28, -42, 56, 80, 6);
+    sctx.fill();
+    sctx.stroke();
+
+    // Cute orange tabby mascot peeking over a mint scarf
+    sctx.fillStyle = '#F3B36C';
+    sctx.beginPath();
+    sctx.moveTo(-18, -10);
+    sctx.lineTo(-20, -28);
+    sctx.lineTo(-7, -20);
+    sctx.lineTo(7, -20);
+    sctx.lineTo(20, -28);
+    sctx.lineTo(18, -10);
+    sctx.arc(0, -6, 19, 0, Math.PI, false);
+    sctx.closePath();
+    sctx.fill();
+    sctx.stroke();
+
+    // Forehead stripes
+    sctx.strokeStyle = '#C97B40';
+    sctx.lineWidth = 2.1;
+    sctx.beginPath();
+    sctx.moveTo(-4, -20); sctx.lineTo(-4, -15);
+    sctx.moveTo(0, -21); sctx.lineTo(0, -14);
+    sctx.moveTo(4, -20); sctx.lineTo(4, -15);
+    sctx.stroke();
+
+    // Mint scarf around mascot
+    sctx.strokeStyle = INK;
+    sctx.fillStyle = '#A9D4B1';
+    sctx.beginPath();
+    sctx.ellipse(0, 6, 18, 7, 0, 0, Math.PI * 2);
+    sctx.fill();
+    sctx.stroke();
+
+    // Happy mascot face
+    sctx.fillStyle = INK;
+    sctx.beginPath();
+    sctx.arc(-6.5, -10, 2, 0, Math.PI * 2);
+    sctx.arc(6.5, -10, 2, 0, Math.PI * 2);
+    sctx.fill();
+    sctx.fillStyle = '#F5A6A6';
+    sctx.beginPath();
+    sctx.ellipse(-11, -7, 3, 1.8, 0, 0, Math.PI * 2);
+    sctx.ellipse(11, -7, 3, 1.8, 0, 0, Math.PI * 2);
+    sctx.fill();
+    sctx.strokeStyle = INK;
+    sctx.lineWidth = 1.8;
+    sctx.beginPath();
+    sctx.moveTo(-3, -7);
+    sctx.quadraticCurveTo(0, -4, 3, -7);
+    sctx.stroke();
+
+    // Cream plaque banner: "WHISKER BISTRO"
+    sctx.fillStyle = '#FFF3DF';
+    roundRectPath(sctx, -25, 11, 50, 23, 6);
+    sctx.fill();
+    sctx.stroke();
+
+    sctx.fillStyle = '#D46B7A';
+    sctx.font = '900 8.5px ui-rounded, Fredoka, Nunito, sans-serif';
+    sctx.textAlign = 'center';
+    sctx.textBaseline = 'middle';
+    sctx.fillText('WHISKER', 0, 19);
+    sctx.fillStyle = INK;
+    sctx.font = '900 7.5px ui-rounded, Fredoka, Nunito, sans-serif';
+    sctx.fillText('BISTRO', 0, 28);
+  });
+
+  // Gentle live sparkle beside signboard
+  if (Math.sin(time * 3.2) > 0.25) {
+    drawStarSparkle(ctx, x - 24, y - 34, 3.6, '#FFF3B0');
+  }
+}
+
+export function drawPottedBistroPlant(ctx, x, y, scale = 1) {
+  const key = `potted_plant_v4_${scale.toFixed(2)}`;
+  drawCachedSprite(ctx, key, x, y, 76 * scale, 96 * scale, 38 * scale, 56 * scale, (sctx) => {
+    sctx.scale(scale, scale);
+    drawShadow(sctx, 0, 26, 20, 6.5);
+    sctx.strokeStyle = INK;
+    sctx.lineWidth = 2.4;
+    sctx.lineJoin = 'round';
+
+    // Warm terracotta pot
+    sctx.fillStyle = '#B97862';
+    sctx.beginPath();
+    sctx.moveTo(-14, 10);
+    sctx.lineTo(14, 10);
+    sctx.lineTo(10, 25);
+    sctx.lineTo(-10, 25);
+    sctx.closePath();
+    sctx.fill();
+    sctx.stroke();
+    sctx.fillStyle = '#C98A73';
+    roundRectPath(sctx, -16, 6, 32, 6, 3);
+    sctx.fill();
+    sctx.stroke();
+
+    // Soft leafy sage bush (matching References 1 & 2!)
+    sctx.fillStyle = '#89B87B';
+    const puffs = [
+      [-11, -3, 12],
+      [11, -3, 12],
+      [-7, -14, 11],
+      [8, -14, 11],
+      [0, -22, 12],
+      [0, -5, 13],
+    ];
+    for (const [px, py, pr] of puffs) {
+      sctx.beginPath();
+      sctx.arc(px, py, pr, 0, Math.PI * 2);
+      sctx.fill();
+    }
+    // Outer cozy hand-drawn silhouette strokes
+    sctx.beginPath();
+    sctx.arc(-11, -3, 12, Math.PI * 0.45, Math.PI * 1.45);
+    sctx.arc(-7, -14, 11, Math.PI * 0.9, Math.PI * 1.6);
+    sctx.arc(0, -22, 12, Math.PI * 1.15, Math.PI * 1.85);
+    sctx.arc(8, -14, 11, Math.PI * 1.4, Math.PI * 2.1);
+    sctx.arc(11, -3, 12, Math.PI * 1.65, Math.PI * 0.55);
+    sctx.stroke();
+
+    // Soft mint highlights
+    sctx.fillStyle = '#A9D4B1';
+    sctx.beginPath();
+    sctx.arc(-4, -18, 5, 0, Math.PI * 2);
+    sctx.arc(6, -9, 4.2, 0, Math.PI * 2);
+    sctx.fill();
+  });
+}
+
+export function drawCatHeadPlanter(ctx, x, y) {
+  // Exact charming Reference 3 top-left white ceramic cat pot with leafy succulent!
+  drawCachedSprite(ctx, 'cat_head_planter_v4', x, y, 64, 84, 32, 52, (sctx) => {
+    drawShadow(sctx, 0, 16, 17, 5.5);
+    sctx.strokeStyle = INK;
+    sctx.lineWidth = 2.3;
+    sctx.lineJoin = 'round';
+    sctx.lineCap = 'round';
+
+    // Ceramic white cat head pot
+    sctx.fillStyle = '#FFFDF8';
+    sctx.beginPath();
+    sctx.moveTo(-14, -4);
+    sctx.lineTo(-15, -16);
+    sctx.lineTo(-5, -11);
+    sctx.lineTo(5, -11);
+    sctx.lineTo(15, -16);
+    sctx.lineTo(14, -4);
+    sctx.arc(0, 2, 16, 0, Math.PI, false);
+    sctx.closePath();
+    sctx.fill();
+    sctx.stroke();
+
+    // Cute eyes + rosy cheeks
+    sctx.fillStyle = INK;
+    sctx.beginPath();
+    sctx.arc(-6, 4, 1.8, 0, Math.PI * 2);
+    sctx.arc(6, 4, 1.8, 0, Math.PI * 2);
+    sctx.fill();
+    sctx.fillStyle = '#F3B39D';
+    sctx.beginPath();
+    sctx.ellipse(-10, 7, 3.2, 2.2, 0, 0, Math.PI * 2);
+    sctx.ellipse(10, 7, 3.2, 2.2, 0, 0, Math.PI * 2);
+    sctx.fill();
+
+    // Leafy succulent plant sprouting out of top
+    sctx.fillStyle = '#8BC48A';
+    const leaves = [
+      [-6, -15, 6.5, 4, -0.4],
+      [6, -16, 6.5, 4, 0.4],
+      [-5, -24, 6, 3.8, -0.35],
+      [5, -25, 6, 3.8, 0.35],
+      [0, -33, 5.5, 4, 0],
+    ];
+    for (const [lx, ly, rx, ry, rot] of leaves) {
+      sctx.beginPath();
+      sctx.ellipse(lx, ly, rx, ry, rot, 0, Math.PI * 2);
+      sctx.fill();
+      sctx.stroke();
+    }
+  });
+}
+
+export function drawStackedProduceCrates(ctx, x, y, ready = true, cooldown = 0) {
+  // Exact Reference 3 top-left stacked wooden crates with gingham cloth & oranges (serves as Compost/Stockpile!)
+  drawCachedSprite(ctx, 'produce_crates_v4', x, y, 92, 92, 46, 48, (sctx) => {
+    drawShadow(sctx, 0, 26, 28, 7.5);
+    sctx.strokeStyle = INK;
+    sctx.lineWidth = 2.3;
+    sctx.lineJoin = 'round';
+
+    // Bottom wooden crate
+    sctx.fillStyle = '#E8D0A7';
+    roundRectPath(sctx, -26, 2, 48, 22, 4);
+    sctx.fill();
+    sctx.stroke();
+    sctx.beginPath();
+    sctx.moveTo(-26, 13); sctx.lineTo(22, 13);
+    sctx.stroke();
+
+    // Top slightly rotated wooden crate
+    sctx.save();
+    sctx.translate(-2, -10);
+    sctx.rotate(-0.08);
+    sctx.fillStyle = '#F2DCB4';
+    roundRectPath(sctx, -24, -12, 48, 24, 4);
+    sctx.fill();
+    sctx.stroke();
+    sctx.beginPath();
+    sctx.moveTo(-24, 0); sctx.lineTo(24, 0);
+    sctx.stroke();
+
+    // Draped pastel peach-and-cream gingham cloth over top crate
+    sctx.fillStyle = '#FFF3DF';
+    roundRectPath(sctx, -14, -14, 24, 20, 4);
+    sctx.fill();
+    sctx.fillStyle = '#F3B39D';
+    sctx.fillRect(-14, -10, 24, 5);
+    sctx.fillRect(-6, -14, 6, 20);
+    sctx.fillRect(4, -14, 5, 20);
+    roundRectPath(sctx, -14, -14, 24, 20, 4);
+    sctx.stroke();
+    sctx.restore();
+
+    // Little leafy citrus fruits at crate base (Reference 3!)
+    sctx.fillStyle = '#89B872';
+    sctx.beginPath();
+    sctx.ellipse(-6, 23, 6, 3, -0.3, 0, Math.PI * 2);
+    sctx.ellipse(16, 22, 6, 3, 0.3, 0, Math.PI * 2);
+    sctx.fill();
+    sctx.stroke();
+    sctx.fillStyle = '#F4C65D';
+    sctx.beginPath();
+    sctx.arc(3, 25, 6, 0, Math.PI * 2);
+    sctx.fill();
+    sctx.stroke();
+    sctx.fillStyle = '#F3A85A';
+    sctx.beginPath();
+    sctx.arc(13, 22, 5.5, 0, Math.PI * 2);
+    sctx.fill();
+    sctx.stroke();
+  });
+
+  // Live Compost ready sparkle or cooldown badge
+  ctx.save();
+  ctx.translate(x, y);
+  if (ready) {
+    drawStarSparkle(ctx, 20, -22, 4.5, '#F4C65D');
+  } else if (cooldown > 0) {
+    ctx.fillStyle = 'rgba(255, 243, 223, 0.94)';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.8;
+    roundRectPath(ctx, -17, -34, 34, 16, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = INK;
+    ctx.font = '800 9px ui-rounded, Fredoka, Nunito, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${Math.ceil(cooldown)}s`, 0, -26);
+  }
+  ctx.restore();
+}
+
+export function drawClover(ctx, x, y, scale = 1) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  ctx.fillStyle = '#86B664';
+  const offsets = [
+    [-5.5, -5.5],
+    [5.5, -5.5],
+    [-5.5, 5.5],
+    [5.5, 5.5],
+  ];
+  for (const [cx, cy] of offsets) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, 5.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.strokeStyle = '#6D9B4F';
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, 6);
+  ctx.quadraticCurveTo(2, 13, 5, 16);
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawUpgradeArrowBadge(ctx, x, y, time = 0, isUnlock = false) {
+  const bob = Math.sin(time * 5.2) * 2.5;
+  ctx.save();
+  ctx.translate(x, y + bob);
+  ctx.fillStyle = isUnlock ? '#F4C65D' : '#E85C54';
+  ctx.strokeStyle = '#FFFDF8';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 10.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Crisp upward arrow (exact Reference 1 coral circle + white arrow!)
+  ctx.strokeStyle = isUnlock ? INK : '#FFFFFF';
+  ctx.lineWidth = 2.4;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, 4.5);
+  ctx.lineTo(0, -4.5);
+  ctx.moveTo(-4, -0.5);
+  ctx.lineTo(0, -4.5);
+  ctx.lineTo(4, -0.5);
+  ctx.stroke();
   ctx.restore();
 }
 

@@ -2,6 +2,9 @@ import {
   CROPS,
   CROP_ORDER,
   STATIONS,
+  STATION_MAX_LEVEL,
+  STATION_MILESTONES,
+  TERRACE_UNLOCK_COST,
   RECIPES,
   RECIPE_ORDER,
   CAT_BREEDS,
@@ -16,51 +19,179 @@ import {
   QUEST_TEMPLATES,
   evaluateMenuSynergy,
   getRecipeMasteryStars,
+  getStationMilestoneInfo,
   xpForLevel,
 } from './data.js';
 
 // Logical portrait canvas coordinate space (scales crisply to any mobile/desktop DPR)
 export const WORLD_W = 420;
 export const WORLD_H = 680;
-export const WAITER_HOME_XS = [110, 165, 220, 275, 330];
+export const BISTRO_WORLD_H = 980;
+export const MEADOW_WORLD_H = 760;
 
-export const TIP_JAR_POS = { x: 372, y: 174 };
-export const COMPOST_POS = { x: 64, y: 154 };
-export const WELL_POS = { x: 68, y: 566 };
-export const BASKET_POS = { x: 210, y: 566 };
-export const STUMP_POS = { x: 352, y: 566 };
+// Key Bistro architectural coordinates matching References 1 & 2
+export const ARCHWAY_POS = { x: 274, y: 314 };
+export const SIGNBOARD_POS = { x: 364, y: 318 };
+export const TERRACE_BOUNDS = { x: 8, y: 122, w: 196, h: 162 };
+export const WAITER_HOME_Y = 786;
+export const WAITER_HOME_XS = [104, 156, 208, 260, 312];
+
+export const TIP_JAR_POS = { x: 374, y: 404 };
+
+// Sprout Meadow landmarks matching Reference 3
+export const COMPOST_POS = { x: 64, y: 148 };
+export const SHED_POS = { x: 348, y: 118 };
+export const PLANTER_POS = { x: 124, y: 78 };
+export const BASKET_POS = { x: 66, y: 356 };
+export const STUMP_POS = { x: 352, y: 356 };
+export const WELL_POS = { x: 210, y: 696 };
+
+export const INDOOR_TABLE_COUNT = 6;
 
 export const TABLE_LAYOUT = [
-  { id: 0, x: 112, y: 282, cloth: 'pink', seats: [{ dx: -44, dy: -10, side: 'left' }, { dx: 44, dy: -10, side: 'right' }] },
-  { id: 1, x: 308, y: 282, cloth: 'blue', seats: [{ dx: -44, dy: -10, side: 'left' }, { dx: 44, dy: -10, side: 'right' }] },
-  { id: 2, x: 112, y: 386, cloth: 'blue', seats: [{ dx: -44, dy: -10, side: 'left' }, { dx: 44, dy: -10, side: 'right' }] },
-  { id: 3, x: 308, y: 386, cloth: 'pink', seats: [{ dx: -44, dy: -10, side: 'left' }, { dx: 44, dy: -10, side: 'right' }] },
-  { id: 4, x: 210, y: 214, cloth: 'pink', seats: [{ dx: -40, dy: -8, side: 'left' }, { dx: 40, dy: -8, side: 'right' }] },
-  { id: 5, x: 210, y: 452, cloth: 'blue', seats: [{ dx: -40, dy: -8, side: 'left' }, { dx: 40, dy: -8, side: 'right' }] },
+  // Indoor dining hall (6 tables, top front-facing + bottom back-facing seats like References 1 & 2)
+  {
+    id: 0,
+    x: 102,
+    y: 492,
+    w: 98,
+    h: 42,
+    cloth: 'pink',
+    isTerrace: false,
+    seats: [
+      { dx: -24, dy: -26, side: 'top', facing: 'front' },
+      { dx: 24, dy: -26, side: 'top', facing: 'front' },
+      { dx: -24, dy: 28, side: 'bottom', facing: 'back' },
+    ],
+  },
+  {
+    id: 1,
+    x: 318,
+    y: 492,
+    w: 98,
+    h: 42,
+    cloth: 'pink',
+    isTerrace: false,
+    seats: [
+      { dx: -24, dy: -26, side: 'top', facing: 'front' },
+      { dx: 24, dy: -26, side: 'top', facing: 'front' },
+      { dx: 24, dy: 28, side: 'bottom', facing: 'back' },
+    ],
+  },
+  {
+    id: 2,
+    x: 102,
+    y: 604,
+    w: 98,
+    h: 42,
+    cloth: 'pink',
+    isTerrace: false,
+    seats: [
+      { dx: -24, dy: -26, side: 'top', facing: 'front' },
+      { dx: 24, dy: -26, side: 'top', facing: 'front' },
+      { dx: -24, dy: 28, side: 'bottom', facing: 'back' },
+    ],
+  },
+  {
+    id: 3,
+    x: 318,
+    y: 604,
+    w: 98,
+    h: 42,
+    cloth: 'pink',
+    isTerrace: false,
+    seats: [
+      { dx: -24, dy: -26, side: 'top', facing: 'front' },
+      { dx: 24, dy: -26, side: 'top', facing: 'front' },
+      { dx: 24, dy: 28, side: 'bottom', facing: 'back' },
+    ],
+  },
+  {
+    id: 4,
+    x: 210,
+    y: 548,
+    w: 78,
+    h: 40,
+    cloth: 'pink',
+    isTerrace: false,
+    seats: [
+      { dx: 0, dy: -25, side: 'top', facing: 'front' },
+      { dx: 0, dy: 27, side: 'bottom', facing: 'back' },
+    ],
+  },
+  {
+    id: 5,
+    x: 210,
+    y: 706,
+    w: 112,
+    h: 42,
+    cloth: 'pink',
+    isTerrace: false,
+    seats: [
+      { dx: -26, dy: -26, side: 'top', facing: 'front' },
+      { dx: 26, dy: -26, side: 'top', facing: 'front' },
+      { dx: -26, dy: 28, side: 'bottom', facing: 'back' },
+      { dx: 26, dy: 28, side: 'bottom', facing: 'back' },
+    ],
+  },
+  // Outdoor Wooden Terrace tables (unlocked via Outdoor Terrace Expansion, matching Reference 2!)
+  {
+    id: 6,
+    x: 102,
+    y: 232,
+    w: 112,
+    h: 36,
+    cloth: 'wood',
+    isTerrace: true,
+    seats: [
+      { dx: -30, dy: -24, side: 'top', facing: 'front' },
+      { dx: 0, dy: -24, side: 'top', facing: 'front' },
+      { dx: 30, dy: -24, side: 'top', facing: 'front' },
+      { dx: 0, dy: 24, side: 'bottom', facing: 'back' },
+    ],
+  },
+  {
+    id: 7,
+    x: 102,
+    y: 162,
+    w: 92,
+    h: 34,
+    cloth: 'wood',
+    isTerrace: true,
+    seats: [
+      { dx: -24, dy: -22, side: 'top', facing: 'front' },
+      { dx: 24, dy: -22, side: 'top', facing: 'front' },
+    ],
+  },
 ];
 
 export const STATION_LAYOUT = [
-  { id: 'juicer', x: 64, y: 556, w: 84, h: 66 },
-  { id: 'sandwich', x: 161, y: 556, w: 84, h: 66 },
-  { id: 'skillet', x: 259, y: 556, w: 84, h: 66 },
-  { id: 'hearth', x: 356, y: 556, w: 84, h: 66 },
+  { id: 'juicer', x: 60, y: 878, w: 86, h: 72, pickupX: 60, pickupY: 822, isTopBar: false },
+  { id: 'sandwich', x: 160, y: 878, w: 86, h: 72, pickupX: 160, pickupY: 822, isTopBar: false },
+  { id: 'skillet', x: 260, y: 878, w: 86, h: 72, pickupX: 260, pickupY: 822, isTopBar: false },
+  { id: 'hearth', x: 360, y: 878, w: 86, h: 72, pickupX: 360, pickupY: 822, isTopBar: false },
+  // 5th Station: Top-left Milkshake & Coffee Dispenser Bar (exact spot in References 1 & 2!)
+  { id: 'drink_bar', x: 114, y: 368, w: 166, h: 58, pickupX: 114, pickupY: 416, isTopBar: true },
 ];
 
-// 6 cozy 2x2 beds arranged like the Sprout Meadow inspiration image
+// 9 staggered 2x2 beds arranged like Reference 3 (1-2-1-2-1-2 rhythm)
 export const BED_LAYOUT = [
-  { id: 0, x: 210, y: 175 },
-  { id: 1, x: 86, y: 278 },
-  { id: 2, x: 334, y: 278 },
-  { id: 3, x: 210, y: 374 },
-  { id: 4, x: 86, y: 474 },
-  { id: 5, x: 334, y: 474 },
+  { id: 0, x: 210, y: 176 },
+  { id: 1, x: 92, y: 264 },
+  { id: 2, x: 328, y: 264 },
+  { id: 3, x: 210, y: 356 },
+  { id: 4, x: 92, y: 446 },
+  { id: 5, x: 328, y: 446 },
+  { id: 6, x: 210, y: 536 },
+  { id: 7, x: 92, y: 626 },
+  { id: 8, x: 328, y: 626 },
 ];
 
 export const PLOT_OFFSETS = [
-  { dx: -26, dy: -18 },
-  { dx: 26, dy: -18 },
-  { dx: -26, dy: 18 },
-  { dx: 26, dy: 18 },
+  { dx: -25, dy: -16 },
+  { dx: 25, dy: -16 },
+  { dx: -25, dy: 16 },
+  { dx: 25, dy: 16 },
 ];
 
 export class GameEngine {
@@ -111,7 +242,7 @@ export class GameEngine {
     this.balloon = null; // { x, y, vx, seed }
     this.nextBalloonIn = 10;
 
-    // Pantry inventory (Farm-to-Table fresh crops)
+    // Pantry inventory (Farm-to-Table fresh crops) + non-blocking shortage hints
     this.pantry = {
       carrot: 4,
       wheat: 2,
@@ -120,9 +251,10 @@ export class GameEngine {
       berry: 0,
       mushroom: 0,
     };
+    this.pantryShortages = {};
     this.selectedSeed = 'carrot';
 
-    // Unlocked beds & 24 plots
+    // Unlocked beds & 36 plots (9 beds x 4 slots)
     this.bedsUnlocked = 2;
     this.plots = [];
     for (let bedIdx = 0; bedIdx < BED_LAYOUT.length; bedIdx++) {
@@ -154,33 +286,40 @@ export class GameEngine {
       }
     }
 
-    // Bistro stations
+    // Bistro stations (5 stations including Milkshake & Coffee Bar)
+    const chefBreeds = ['calico', 'tabby', 'gray_striped', 'persian', 'brown_tabby'];
     this.stations = STATIONS.map((s, idx) => ({
       id: s.id,
       unlocked: s.unlockedByDefault,
       level: 1,
       slot: idx,
       activeOrderId: null,
+      activeRecipeId: null,
       cookProgress: 0,
       cookDuration: 3.4,
       sizzleTaps: 0,
       isGolden: false,
       isFarmFresh: false,
-      chefBreed: CAT_BREEDS[idx % 4].id,
+      readyOrder: null, // { customerId, recipeId, isGolden, isFarmFresh, claimedByWaiterId }
+      upgradeGlow: 0,
+      chefBreed: chefBreeds[idx % chefBreeds.length],
       chefBounce: 0,
     }));
+    this.claimedStationMilestones = {};
+    for (const s of STATIONS) this.claimedStationMilestones[s.id] = 0;
 
-    // Bistro tables & seats
+    // Bistro indoor tables + Outdoor Wooden Terrace expansion
     this.tablesUnlocked = 2;
+    this.terraceUnlocked = false;
     this.customers = [];
     this.nextCustomerId = 1;
     this.spawnTimer = 0.6;
 
-    // Waiters carrying dishes (evenly spaced!)
+    // Waiters carrying dishes (evenly spaced in front of kitchen counter)
     this.waiterLevel = 1;
     this.waiters = [
-      this._createWaiter(0, 'tabby', WAITER_HOME_XS[0], 496),
-      this._createWaiter(1, 'calico', WAITER_HOME_XS[1], 496),
+      this._createWaiter(0, 'tabby', WAITER_HOME_XS[0], WAITER_HOME_Y),
+      this._createWaiter(1, 'calico', WAITER_HOME_XS[1], WAITER_HOME_Y),
     ];
 
     // Sprout Meadow Helper Buddies
@@ -255,11 +394,14 @@ export class GameEngine {
       homeY: y,
       x,
       y,
-      state: 'idle',
+      facing: 'front',
+      state: 'idle', // 'idle' | 'to_pickup' | 'to_customer' | 'returning'
+      stationId: null,
       orderId: null,
       carryingRecipeId: null,
       carryingGolden: false,
       carryingFresh: false,
+      waypoints: [],
       bounce: 0,
     };
   }
@@ -391,21 +533,42 @@ export class GameEngine {
     return list.length ? list : [RECIPES.carrot_juice];
   }
 
-  getDishPrice(recipeId, { isGolden = false, isFarmFresh = false, isVip = false, includeCombo = false } = {}) {
+  getDishPrice(
+    recipeId,
+    { isGolden = false, isFarmFresh = false, isVip = false, includeCombo = false, overrideStationLevel = null } = {}
+  ) {
     const rec = RECIPES[recipeId];
     if (!rec) return 20;
     const st = this.stations.find((s) => s.id === rec.stationId);
-    const stationLevelMult = 1 + ((st?.level || 1) - 1) * 0.35;
+    const stLv = overrideStationLevel ?? st?.level ?? 1;
+    const stationLevelMult = 1 + (stLv - 1) * 0.32;
+    const milestoneMult = getStationMilestoneInfo(stLv).activeMult;
     const masteryStars = getRecipeMasteryStars(this.recipeServed[recipeId] || 0);
     const masteryMult = 1 + masteryStars * 0.15;
     const featuredMult = this.featuredMenu.includes(recipeId) ? 1.15 : 1;
 
-    let price = rec.basePrice * stationLevelMult * masteryMult * featuredMult * this.getCoinMultiplier();
+    let price =
+      rec.basePrice *
+      stationLevelMult *
+      milestoneMult *
+      masteryMult *
+      featuredMult *
+      this.getCoinMultiplier();
     if (includeCombo) price *= this.getComboMultiplier();
     if (isFarmFresh) price *= 1.5;
     if (isGolden) price *= 2.25; // +125% Golden Dish!
     if (isVip) price *= 2.2;
-    return Math.round(price);
+    return Math.max(1, Math.round(Number.isFinite(price) ? price : 20));
+  }
+
+  getStationCookDuration(stationId, overrideLevel = null) {
+    const st = this.stations.find((s) => s.id === stationId);
+    const def = STATIONS.find((s) => s.id === stationId);
+    if (!st || !def) return 3.4;
+    const rec = RECIPES[def.recipes[0]];
+    const lv = overrideLevel ?? st.level;
+    const speedFactor = 1 + (lv - 1) * 0.1 + this.getCookSpeedBonus() + (this.boostTimer > 0 ? 0.45 : 0);
+    return Math.max(0.75, (rec?.cookTime || 3.4) / speedFactor);
   }
 
   getReadyCropCount() {
@@ -421,7 +584,90 @@ export class GameEngine {
     const def = STATIONS.find((s) => s.id === stationId);
     if (!st || !def) return Infinity;
     if (!st.unlocked) return def.unlockCost;
-    return Math.round(def.baseUpgradeCost * Math.pow(1.62, st.level - 1));
+    if (st.level >= STATION_MAX_LEVEL) return null;
+    // Balanced smooth curve up to Lv 100 (fast early milestones, rewarding late upgrades)
+    const exp = st.level <= 15 ? 1.24 : 1.18;
+    const cost = Math.round(def.baseUpgradeCost * Math.pow(exp, st.level - 1));
+    return Number.isFinite(cost) ? Math.max(1, cost) : null;
+  }
+
+  getStationStats(stationId) {
+    const st = this.stations.find((s) => s.id === stationId);
+    const def = STATIONS.find((s) => s.id === stationId);
+    if (!st || !def) return null;
+    const primaryRecipeId = def.recipes[0];
+    const primaryRec = RECIPES[primaryRecipeId];
+    const milestone = getStationMilestoneInfo(st.level);
+    const cost = this.getStationUpgradeCost(stationId);
+    const isMax = st.unlocked && st.level >= STATION_MAX_LEVEL;
+    const currentRev = this.getDishPrice(primaryRecipeId);
+    const nextRev = isMax ? currentRev : this.getDishPrice(primaryRecipeId, { overrideStationLevel: st.level + 1 });
+    const currentCook = this.getStationCookDuration(stationId);
+    const nextCook = isMax ? currentCook : this.getStationCookDuration(stationId, st.level + 1);
+    const cropStock = primaryRec ? this.pantry[primaryRec.cropId] || 0 : 0;
+    return {
+      stationId,
+      def,
+      state: st,
+      unlocked: st.unlocked,
+      level: st.level,
+      maxLevel: STATION_MAX_LEVEL,
+      isMax,
+      upgradeCost: cost,
+      canAfford: cost !== null && this.coins >= cost,
+      primaryRecipeId,
+      primaryRec,
+      revenuePerServing: currentRev,
+      nextRevenuePerServing: nextRev,
+      cookDuration: currentCook,
+      nextCookDuration: nextCook,
+      milestone,
+      recipes: def.recipes.map((rid) => RECIPES[rid]).filter(Boolean),
+      shortageCropId: primaryRec && cropStock <= 0 ? primaryRec.cropId : null,
+      cropStock,
+    };
+  }
+
+  getBistroGrowthProgress() {
+    // Tracks: 5 stations + 6 indoor tables + Outdoor Terrace + 5 station milestones (17 steps total, starts at 3/17)
+    const unlockedStations = this.stations.filter((s) => s.unlocked).length;
+    const unlockedIndoorTables = Math.min(INDOOR_TABLE_COUNT, this.tablesUnlocked);
+    const terraceStep = this.terraceUnlocked ? 1 : 0;
+    let milestonesHit = 0;
+    for (const st of this.stations) {
+      if (st.unlocked) milestonesHit += getStationMilestoneInfo(st.level).achievedCount;
+    }
+    const cappedMilestones = Math.min(5, milestonesHit);
+    const totalSteps = STATIONS.length + INDOOR_TABLE_COUNT + 1 + 5;
+    const completedSteps = unlockedStations + unlockedIndoorTables + terraceStep + cappedMilestones;
+    const percent = Math.min(100, Math.round((completedSteps / totalSteps) * 100));
+
+    let nextStepText = 'Grand Opening Ready!';
+    const nextLockedSt = this.stations.find((s) => !s.unlocked);
+    if (nextLockedSt) {
+      const def = STATIONS.find((s) => s.id === nextLockedSt.id);
+      nextStepText = `Unlock ${def.shortName}`;
+    } else if (!this.terraceUnlocked) {
+      nextStepText = 'Expand Outdoor Terrace';
+    } else if (this.tablesUnlocked < INDOOR_TABLE_COUNT) {
+      nextStepText = 'Add Dining Table';
+    } else if (cappedMilestones < 5) {
+      nextStepText = 'Reach Station Milestones';
+    }
+
+    return {
+      percent,
+      completedSteps,
+      totalSteps,
+      unlockedStations,
+      totalStations: STATIONS.length,
+      unlockedIndoorTables,
+      totalIndoorTables: INDOOR_TABLE_COUNT,
+      terraceUnlocked: this.terraceUnlocked,
+      milestonesHit: cappedMilestones,
+      isReadyToExpand: percent >= 100 || this.canPrestige(),
+      nextStepText,
+    };
   }
 
   getNextBedCost() {
@@ -430,8 +676,12 @@ export class GameEngine {
   }
 
   getNextTableCost() {
-    if (this.tablesUnlocked >= TABLE_LAYOUT.length) return null;
+    if (this.tablesUnlocked >= INDOOR_TABLE_COUNT) return null;
     return TABLE_UNLOCK_COSTS[this.tablesUnlocked];
+  }
+
+  getTerraceUnlockCost() {
+    return this.terraceUnlocked ? null : TERRACE_UNLOCK_COST;
   }
 
   getHelperLevel(helperId) {
@@ -451,7 +701,9 @@ export class GameEngine {
   // --- Progression & Quests ---
 
   addXp(amount) {
-    this.xp += amount;
+    const safeAmt = Math.max(0, Math.floor(Number(amount) || 0));
+    if (safeAmt <= 0) return false;
+    this.xp += safeAmt;
     let leveledUp = false;
     while (this.xp >= xpForLevel(this.level)) {
       this.xp -= xpForLevel(this.level);
@@ -464,8 +716,10 @@ export class GameEngine {
   }
 
   addCoins(amount, x = null, y = null, scene = null, label = null) {
-    const rounded = Math.max(1, Math.round(amount));
-    this.coins += rounded;
+    const raw = Number(amount);
+    if (!Number.isFinite(raw) || raw <= 0) return 0;
+    const rounded = Math.max(1, Math.round(raw));
+    this.coins = Math.max(0, this.coins + rounded);
     if (x !== null && y !== null) {
       this.pushEffect({
         kind: 'coin_float',
@@ -929,9 +1183,97 @@ export class GameEngine {
 
   // --- Bistro Actions (Cooking & Dining) ---
 
+  _buildPath(fromX, fromY, toX, toY) {
+    const pts = [];
+    const WALL_Y = 308;
+    const fromOutdoor = fromY < WALL_Y;
+    const toOutdoor = toY < WALL_Y;
+    const fromTerrace = fromOutdoor && fromX < 214;
+    const toTerrace = toOutdoor && toX < 214;
+    const ARCH_OUT = { x: ARCHWAY_POS.x, y: 256 };
+    const ARCH_IN = { x: ARCHWAY_POS.x, y: 368 };
+    const TERRACE_GATE = { x: 206, y: 228 };
+
+    const pushPt = (x, y) => {
+      const last = pts[pts.length - 1];
+      if (!last || Math.hypot(last.x - x, last.y - y) > 10) {
+        pts.push({ x, y });
+      }
+    };
+
+    let curX = fromX;
+    let curY = fromY;
+
+    // 1. Leave terrace cleanly through terrace gate onto pink path
+    if (fromTerrace && !toTerrace) {
+      pushPt(TERRACE_GATE.x, TERRACE_GATE.y);
+      pushPt(ARCH_OUT.x, ARCH_OUT.y);
+      curX = ARCH_OUT.x;
+      curY = ARCH_OUT.y;
+    }
+
+    // 2. Cross indoor/outdoor wall strictly through wooden archway
+    if (fromOutdoor && !toOutdoor) {
+      pushPt(ARCH_OUT.x, ARCH_OUT.y);
+      pushPt(ARCH_IN.x, ARCH_IN.y);
+      curX = ARCH_IN.x;
+      curY = ARCH_IN.y;
+    } else if (!fromOutdoor && toOutdoor) {
+      // Navigate indoor aisle to archway approach without cutting across tables
+      const aisleX = curX < 185 ? 204 : 274;
+      if (Math.abs(curY - ARCH_IN.y) > 40) {
+        pushPt(aisleX, curY > 640 ? 662 : curY > 540 ? 548 : 434);
+        pushPt(ARCH_IN.x, 434);
+      }
+      pushPt(ARCH_IN.x, ARCH_IN.y);
+      pushPt(ARCH_OUT.x, ARCH_OUT.y);
+      curX = ARCH_OUT.x;
+      curY = ARCH_OUT.y;
+    }
+
+    // 3. Enter terrace cleanly from outdoor path
+    if (toTerrace && !fromTerrace) {
+      pushPt(ARCH_OUT.x, ARCH_OUT.y);
+      pushPt(TERRACE_GATE.x, TERRACE_GATE.y);
+      curX = TERRACE_GATE.x;
+      curY = TERRACE_GATE.y;
+    }
+
+    // 4. Indoor obstacle avoidance around dining tables using clean horizontal & vertical corridors
+    if (!toOutdoor && curY >= WALL_Y) {
+      const corridorsY = [434, 548, 662, 786];
+      const nearestY = (y) =>
+        corridorsY.reduce((best, c) => (Math.abs(c - y) < Math.abs(best - y) ? c : best), corridorsY[0]);
+      const startRow = nearestY(curY);
+      const endRow = nearestY(toY);
+
+      if (Math.abs(curX - toX) > 45 || Math.abs(startRow - endRow) > 50) {
+        // Choose vertical lane that avoids center table 4 (x=210, y=548)
+        const laneX = toX < 175 ? 168 : toX > 245 ? 256 : curX < 210 ? 168 : 256;
+        pushPt(curX, startRow);
+        if (Math.abs(startRow - endRow) > 10) {
+          pushPt(laneX, startRow);
+          pushPt(laneX, endRow);
+        }
+        pushPt(toX, endRow);
+      }
+    }
+
+    pushPt(toX, toY);
+    return pts;
+  }
+
+  _isTableActive(tableIdx) {
+    const tbl = TABLE_LAYOUT[tableIdx];
+    if (!tbl) return false;
+    if (tbl.isTerrace) return Boolean(this.terraceUnlocked);
+    return tableIdx < this.tablesUnlocked;
+  }
+
   _findFreeSeat() {
     const free = [];
-    for (let t = 0; t < this.tablesUnlocked; t++) {
+    for (let t = 0; t < TABLE_LAYOUT.length; t++) {
+      if (!this._isTableActive(t)) continue;
       const tbl = TABLE_LAYOUT[t];
       for (let s = 0; s < tbl.seats.length; s++) {
         const occupied = this.customers.some((c) => c.tableIdx === t && c.seatIdx === s && c.state !== 'leaving');
@@ -971,6 +1313,20 @@ export class GameEngine {
       recipe = availableRecipes[Math.floor(this.rng() * availableRecipes.length)];
     }
 
+    // Multi-quantity orders (1x–4x like References 1 & 2) ramp in naturally after early onboarding
+    let qty = 1;
+    if (!immediateSeat && (this.level >= 2 || this.totalDishesServed >= 4)) {
+      const roll = this.rng();
+      const maxQty = this.level >= 4 ? 4 : this.level >= 2 ? 3 : 2;
+      if (roll > 0.78 && maxQty >= 4) qty = 4;
+      else if (roll > 0.54 && maxQty >= 3) qty = 3;
+      else if (roll > 0.32 && maxQty >= 2) qty = 2;
+    }
+
+    const startX = immediateSeat ? targetX : ARCHWAY_POS.x + (this.rng() * 18 - 9);
+    const startY = immediateSeat ? targetY : 24;
+    const waypoints = immediateSeat ? [] : this._buildPath(startX, startY, targetX, targetY);
+
     const customer = {
       id: this.nextCustomerId++,
       breedId: breed.id,
@@ -980,14 +1336,18 @@ export class GameEngine {
       tableIdx: slot.tableIdx,
       seatIdx: slot.seatIdx,
       seatSide: seat.side,
-      x: immediateSeat ? targetX : 210 + (this.rng() * 24 - 12),
-      y: immediateSeat ? targetY : 68,
+      seatFacing: seat.facing || 'front',
+      facing: immediateSeat ? seat.facing || 'front' : 'front',
+      x: startX,
+      y: startY,
       targetX,
       targetY,
+      waypoints,
       state: immediateSeat ? 'waiting' : 'walking_in',
       recipeId: recipe.id,
       isFavoriteOrder: recipe.id === breed.favRecipe,
-      qty: 1,
+      qty,
+      remainingQty: qty,
       eatTimer: 0,
       servedGolden: false,
       servedFresh: false,
@@ -1103,7 +1463,7 @@ export class GameEngine {
       kind: 'coin_float',
       scene: this.activeScene,
       x: WORLD_W / 2,
-      y: 190,
+      y: this.activeScene === 'bistro' ? 460 : 190,
       text: '✨ COZY x2 HAPPY HOUR! ✨',
       age: 0,
       duration: 1.6,
@@ -1118,25 +1478,86 @@ export class GameEngine {
     const st = this.stations.find((s) => s.id === stationId);
     if (!st) return false;
     const cost = this.getStationUpgradeCost(stationId);
-    if (this.coins < cost) return false;
-    this.coins -= cost;
+    if (cost === null || !Number.isFinite(cost) || this.coins < cost) return false;
+    this.coins = Math.max(0, this.coins - cost);
+    st.upgradeGlow = 1.0;
+    const layout = STATION_LAYOUT[st.slot];
+
     if (!st.unlocked) {
       st.unlocked = true;
       st.level = 1;
       this.addXp(25);
+      if (layout) {
+        this.pushEffect({ kind: 'sparkle', scene: 'bistro', x: layout.x, y: layout.y - 16, color: '#F4C65D', age: 0, duration: 0.85 });
+      }
       this.emit('stationUnlocked', { stationId });
     } else {
-      st.level += 1;
+      st.level = Math.min(STATION_MAX_LEVEL, st.level + 1);
       this.addXp(15);
+      // Check for newly reached Cat Snack Bar station milestones (Lv 10 / 25 / 50 / 75 / 100)
+      const msInfo = getStationMilestoneInfo(st.level);
+      const prevClaimed = this.claimedStationMilestones[stationId] || 0;
+      if (msInfo.achievedCount > prevClaimed) {
+        const hitMilestone = STATION_MILESTONES[msInfo.achievedCount - 1];
+        this.claimedStationMilestones[stationId] = msInfo.achievedCount;
+        if (hitMilestone) {
+          this.gems += hitMilestone.gemReward;
+          if (layout) {
+            this.pushEffect({
+              kind: 'coin_float',
+              scene: 'bistro',
+              x: layout.x,
+              y: layout.y - 44,
+              text: `⭐ ${hitMilestone.label}! +${hitMilestone.gemReward}💎`,
+              age: 0,
+              duration: 1.5,
+            });
+          }
+          this.emit('stationMilestone', { stationId, milestone: hitMilestone, level: st.level });
+        }
+      } else if (layout) {
+        this.pushEffect({ kind: 'sparkle', scene: 'bistro', x: layout.x, y: layout.y - 18, color: '#F4C65D', age: 0, duration: 0.65 });
+      }
       this.emit('stationUpgraded', { stationId, level: st.level });
     }
+    return true;
+  }
+
+  unlockTerrace() {
+    const cost = this.getTerraceUnlockCost();
+    if (cost === null || this.coins < cost) return false;
+    this.coins = Math.max(0, this.coins - cost);
+    this.terraceUnlocked = true;
+    this.addXp(45);
+    this.pushEffect({
+      kind: 'coin_float',
+      scene: 'bistro',
+      x: 108,
+      y: 204,
+      text: '🌿 Outdoor Terrace Open!',
+      age: 0,
+      duration: 1.6,
+    });
+    this.emit('terraceUnlocked', { terraceUnlocked: true });
+    return true;
+  }
+
+  buyPantryRestock(cropId, qty = 3) {
+    const crop = CROPS[cropId];
+    if (!crop || crop.unlockLevel > this.level) return false;
+    const bundleCost = Math.max(12, Math.round(crop.sellValue * qty * 1.15));
+    if (this.coins < bundleCost) return false;
+    this.coins = Math.max(0, this.coins - bundleCost);
+    this.pantry[cropId] = (this.pantry[cropId] || 0) + qty;
+    delete this.pantryShortages[cropId];
+    this.emit('pantryRestocked', { cropId, qty, cost: bundleCost });
     return true;
   }
 
   unlockNextBed() {
     const cost = this.getNextBedCost();
     if (cost === null || this.coins < cost) return false;
-    this.coins -= cost;
+    this.coins = Math.max(0, this.coins - cost);
     this.bedsUnlocked += 1;
     this.addXp(25);
     this.emit('bedUnlocked', { bedsUnlocked: this.bedsUnlocked });
@@ -1146,7 +1567,7 @@ export class GameEngine {
   unlockNextTable() {
     const cost = this.getNextTableCost();
     if (cost === null || this.coins < cost) return false;
-    this.coins -= cost;
+    this.coins = Math.max(0, this.coins - cost);
     this.tablesUnlocked += 1;
     this.addXp(25);
     this.emit('tableUnlocked', { tablesUnlocked: this.tablesUnlocked });
@@ -1156,14 +1577,14 @@ export class GameEngine {
   upgradeHelper(helperId) {
     const cost = this.getHelperCost(helperId);
     if (cost === null || this.coins < cost) return false;
-    this.coins -= cost;
+    this.coins = Math.max(0, this.coins - cost);
     if (helperId === 'waiter') {
       this.waiterLevel += 1;
       if (this.waiters.length < this.waiterLevel + 1) {
         const idx = this.waiters.length;
-        const breed = CAT_BREEDS[(idx + 2) % 6].id;
-        const homeX = WAITER_HOME_XS[idx] ?? 110 + idx * 55;
-        this.waiters.push(this._createWaiter(idx, breed, homeX, 496));
+        const breed = CAT_BREEDS[(idx + 2) % 8].id;
+        const homeX = WAITER_HOME_XS[idx] ?? 104 + idx * 52;
+        this.waiters.push(this._createWaiter(idx, breed, homeX, WAITER_HOME_Y));
       }
       this.emit('helperUpgraded', { helperId, level: this.waiterLevel });
     } else if (helperId === 'tip_jar') {
@@ -1461,23 +1882,28 @@ export class GameEngine {
   _assignOrderToStation(customer) {
     if (customer.state !== 'waiting') return false;
     const rec = RECIPES[customer.recipeId];
-    const st = this.stations.find((s) => s.id === rec.stationId && s.unlocked && !s.activeOrderId);
+    if (!rec) return false;
+    const st = this.stations.find((s) => s.id === rec.stationId && s.unlocked && !s.activeOrderId && !s.readyOrder);
     if (!st) return false;
 
     st.activeOrderId = customer.id;
+    st.activeRecipeId = customer.recipeId;
     st.cookProgress = 0;
     st.sizzleTaps = 0;
     st.isGolden = false;
 
+    // Atomic ingredient consumption for Farm-Fresh bonus; non-blocking basic supply fallback if out of stock
     if ((this.pantry[rec.cropId] || 0) > 0) {
       this.pantry[rec.cropId] -= 1;
       st.isFarmFresh = true;
+      delete this.pantryShortages[rec.cropId];
     } else {
       st.isFarmFresh = false;
+      this.pantryShortages[rec.cropId] = true;
     }
 
-    const speedFactor = 1 + (st.level - 1) * 0.14 + this.getCookSpeedBonus() + (this.boostTimer > 0 ? 0.45 : 0);
-    st.cookDuration = Math.max(1.0, rec.cookTime / speedFactor);
+    const speedFactor = 1 + (st.level - 1) * 0.1 + this.getCookSpeedBonus() + (this.boostTimer > 0 ? 0.45 : 0);
+    st.cookDuration = Math.max(0.75, rec.cookTime / speedFactor);
     customer.state = 'cooking';
     return true;
   }
@@ -1490,12 +1916,43 @@ export class GameEngine {
     }
   }
 
+  _stepAlongWaypoints(entity, speed, dt) {
+    if (!entity.waypoints || entity.waypoints.length === 0) return true;
+    let budget = speed * dt;
+    while (budget > 0 && entity.waypoints.length > 0) {
+      const next = entity.waypoints[0];
+      const dx = next.x - entity.x;
+      const dy = next.y - entity.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 0.5) {
+        if (Math.abs(dy) >= Math.abs(dx) * 0.75) {
+          entity.facing = dy < 0 ? 'back' : 'front';
+        } else {
+          entity.facing = dx < 0 ? 'left' : 'right';
+        }
+      }
+      if (dist <= budget + 2) {
+        entity.x = next.x;
+        entity.y = next.y;
+        budget -= dist;
+        entity.waypoints.shift();
+      } else {
+        entity.x += (dx / dist) * budget;
+        entity.y += (dy / dist) * budget;
+        budget = 0;
+      }
+    }
+    return entity.waypoints.length === 0;
+  }
+
   _completeServing(customer, { isGolden, isFarmFresh }) {
     const prevMastery = getRecipeMasteryStars(this.recipeServed[customer.recipeId] || 0);
     this.recipeServed[customer.recipeId] = (this.recipeServed[customer.recipeId] || 0) + 1;
     const newMastery = getRecipeMasteryStars(this.recipeServed[customer.recipeId]);
 
-    this.catVisits[customer.breedId] = (this.catVisits[customer.breedId] || 0) + 1;
+    const remainingBefore = customer.remainingQty ?? customer.qty ?? 1;
+    const remainingAfter = Math.max(0, remainingBefore - 1);
+    customer.remainingQty = remainingAfter;
 
     const price = this.getDishPrice(customer.recipeId, {
       isGolden,
@@ -1503,16 +1960,23 @@ export class GameEngine {
       isVip: customer.isVip,
       includeCombo: true,
     });
-    const cravingFulfilled = Boolean(customer.isVip && customer.vipCravingTimer > 0);
+    const cravingFulfilled = Boolean(remainingAfter === 0 && customer.isVip && customer.vipCravingTimer > 0);
     const vipBonusMult = 0.6 + (this.prestigePerks.vip_magnet || 0) * 0.15;
     const cravingBonusCoins = cravingFulfilled ? Math.round(price * vipBonusMult) : 0;
 
-    customer.state = 'eating';
-    customer.eatTimer = 2.6;
-    customer.vipCravingTimer = 0;
-    customer.servedGolden = isGolden;
-    customer.servedFresh = isFarmFresh;
-    customer.bounce = 1.0;
+    if (remainingAfter > 0) {
+      // Multi-quantity order: cat enjoys the first portion and waits for the rest!
+      customer.state = 'waiting';
+      customer.bounce = 0.85;
+    } else {
+      this.catVisits[customer.breedId] = (this.catVisits[customer.breedId] || 0) + 1;
+      customer.state = 'eating';
+      customer.eatTimer = 2.4;
+      customer.vipCravingTimer = 0;
+      customer.servedGolden = isGolden;
+      customer.servedFresh = isFarmFresh;
+      customer.bounce = 1.0;
+    }
 
     // Favorite Dish bonus tip into the Honey-Paw Tip Jar!
     const tipRate = (customer.isFavoriteOrder ? 0.35 : 0.15) * this.getTipRateMultiplier();
@@ -1544,7 +2008,7 @@ export class GameEngine {
         duration: 0.68,
       });
     }
-    if (customer.isVip) {
+    if (remainingAfter === 0 && customer.isVip) {
       const gemGain = cravingFulfilled ? 2 : 1;
       this.gems += gemGain;
       this.pushEffect({
@@ -1584,11 +2048,12 @@ export class GameEngine {
       isVip: customer.isVip,
       cravingFulfilled,
       isFavorite: customer.isFavoriteOrder,
+      remainingQty: remainingAfter,
     });
   }
 
   tick(dtRaw) {
-    const dt = Math.min(Math.max(dtRaw, 0), 0.25);
+    const dt = Math.min(Math.max(Number(dtRaw) || 0, 0), 0.25);
     this.time += dt;
 
     if (this.boostTimer > 0) this.boostTimer = Math.max(0, this.boostTimer - dt);
@@ -1612,7 +2077,7 @@ export class GameEngine {
 
     // Passive Honey-Paw Tip Jar accumulation
     const passiveTipPerSec =
-      (0.55 + this.tipJarLevel * 0.55 + this.tablesUnlocked * 0.2) *
+      (0.55 + this.tipJarLevel * 0.55 + this.tablesUnlocked * 0.2 + (this.terraceUnlocked ? 0.5 : 0)) *
       this.getCoinMultiplier() *
       this.getTipRateMultiplier();
     this.tipJarCoins = Math.min(this.getTipJarCap(), this.tipJarCoins + passiveTipPerSec * dt);
@@ -1639,7 +2104,7 @@ export class GameEngine {
       const fromLeft = this.rng() < 0.5;
       this.balloon = {
         x: fromLeft ? -36 : WORLD_W + 36,
-        y: 158 + this.rng() * 34,
+        y: this.activeScene === 'bistro' ? 430 + this.rng() * 48 : 158 + this.rng() * 34,
         vx: fromLeft ? 28 : -28,
         seed: this.rng() * 10,
       };
@@ -1722,7 +2187,7 @@ export class GameEngine {
         }
       }
       buddy.targetX = 140 + this.rng() * 140;
-      buddy.targetY = 260 + this.rng() * 160;
+      buddy.targetY = 250 + this.rng() * 200;
     };
 
     updateBuddy('pip', this.helpers.pip, true, false);
@@ -1749,11 +2214,36 @@ export class GameEngine {
     }
   }
 
+  _dispatchReadyOrders() {
+    for (const st of this.stations) {
+      if (!st.readyOrder || st.readyOrder.claimedByWaiterId) continue;
+      const customer = this.customers.find((c) => c.id === st.readyOrder.customerId && c.state !== 'leaving');
+      if (!customer) {
+        st.readyOrder = null;
+        continue;
+      }
+      const layout = STATION_LAYOUT[st.slot];
+      // Pick closest idle waiter so pickup is snappy and never duplicated
+      const idleWaiters = this.waiters.filter((w) => w.state === 'idle');
+      if (!idleWaiters.length) continue;
+      idleWaiters.sort(
+        (a, b) => Math.hypot(a.x - layout.pickupX, a.y - layout.pickupY) - Math.hypot(b.x - layout.pickupX, b.y - layout.pickupY)
+      );
+      const waiter = idleWaiters[0];
+      st.readyOrder.claimedByWaiterId = waiter.id;
+      waiter.state = 'to_pickup';
+      waiter.stationId = st.id;
+      waiter.orderId = customer.id;
+      waiter.waypoints = this._buildPath(waiter.x, waiter.y, layout.pickupX, layout.pickupY);
+    }
+  }
+
   _tickBistro(dt) {
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0) {
       this.spawnCustomer();
-      this.spawnTimer = Math.max(1.5, 3.8 - this.tablesUnlocked * 0.32);
+      const activeTableCount = this.tablesUnlocked + (this.terraceUnlocked ? 2 : 0);
+      this.spawnTimer = Math.max(1.2, 3.4 - activeTableCount * 0.25);
     }
 
     for (let i = this.customers.length - 1; i >= 0; i--) {
@@ -1764,104 +2254,163 @@ export class GameEngine {
         c.vipCravingTimer = Math.max(0, c.vipCravingTimer - dt);
       }
       if (c.state === 'walking_in' || c.state === 'leaving') {
-        const dx = c.targetX - c.x;
-        const dy = c.targetY - c.y;
-        const dist = Math.hypot(dx, dy);
-        const speed = 96;
-        if (dist <= 3) {
+        const speed = 104;
+        if (!c.waypoints || c.waypoints.length === 0) {
+          c.waypoints = this._buildPath(c.x, c.y, c.targetX, c.targetY);
+        }
+        const arrived = this._stepAlongWaypoints(c, speed, dt);
+        if (arrived) {
           c.x = c.targetX;
           c.y = c.targetY;
           if (c.state === 'walking_in') {
             c.state = 'waiting';
+            c.facing = c.seatFacing || 'front';
             c.bounce = 0.65;
           } else {
             this.customers.splice(i, 1);
           }
-        } else {
-          c.x += (dx / dist) * Math.min(dist, speed * dt);
-          c.y += (dy / dist) * Math.min(dist, speed * dt);
         }
       } else if (c.state === 'eating') {
         c.eatTimer -= dt;
         if (c.eatTimer <= 0) {
           c.state = 'leaving';
-          c.targetX = 210;
-          c.targetY = 64;
+          c.targetX = ARCHWAY_POS.x + (this.rng() * 14 - 7);
+          c.targetY = 18;
+          c.waypoints = this._buildPath(c.x, c.y, c.targetX, c.targetY);
         }
       }
+    }
+
+    // Clear pantry shortage flags automatically if stock replenished
+    for (const cid of Object.keys(this.pantryShortages)) {
+      if ((this.pantry[cid] || 0) > 0) delete this.pantryShortages[cid];
     }
 
     this._assignWaitingOrders();
 
     for (const st of this.stations) {
       if (st.chefBounce > 0) st.chefBounce = Math.max(0, st.chefBounce - dt * 3.5);
+      if (st.upgradeGlow > 0) st.upgradeGlow = Math.max(0, st.upgradeGlow - dt * 1.4);
       if (!st.unlocked || !st.activeOrderId) continue;
 
-      const customer = this.customers.find((c) => c.id === st.activeOrderId);
+      const customer = this.customers.find((c) => c.id === st.activeOrderId && c.state !== 'leaving');
       if (!customer) {
         st.activeOrderId = null;
+        st.activeRecipeId = null;
         st.cookProgress = 0;
         continue;
       }
 
       st.cookProgress = Math.min(1, st.cookProgress + dt / st.cookDuration);
       if (st.cookProgress >= 1) {
-        const freeWaiter = this.waiters.find((w) => w.state === 'idle');
-        const layout = STATION_LAYOUT[st.slot];
-        if (freeWaiter) {
-          freeWaiter.state = 'to_customer';
-          freeWaiter.x = layout.x;
-          freeWaiter.y = layout.y - 26;
-          freeWaiter.orderId = customer.id;
-          freeWaiter.carryingRecipeId = customer.recipeId;
-          freeWaiter.carryingGolden = st.isGolden;
-          freeWaiter.carryingFresh = st.isFarmFresh;
-        } else {
-          this._completeServing(customer, { isGolden: st.isGolden, isFarmFresh: st.isFarmFresh });
-        }
+        st.readyOrder = {
+          customerId: customer.id,
+          recipeId: customer.recipeId,
+          isGolden: st.isGolden,
+          isFarmFresh: st.isFarmFresh,
+          claimedByWaiterId: null,
+        };
         st.activeOrderId = null;
+        st.activeRecipeId = null;
         st.cookProgress = 0;
         st.sizzleTaps = 0;
         st.isGolden = false;
         st.isFarmFresh = false;
+        st.chefBounce = 0.75;
       }
     }
 
-    const waiterSpeed = 128 + this.waiterLevel * 22 + (this.boostTimer > 0 ? 40 : 0);
+    this._dispatchReadyOrders();
+
+    const waiterSpeed = 165 + this.waiterLevel * 26 + (this.boostTimer > 0 ? 45 : 0);
     for (const w of this.waiters) {
-      if (w.state === 'to_customer') {
-        const target = this.customers.find((c) => c.id === w.orderId);
+      if (w.bounce > 0) w.bounce = Math.max(0, w.bounce - dt * 3.5);
+
+      if (w.state === 'to_pickup') {
+        const st = this.stations.find((s) => s.id === w.stationId);
+        if (!st || !st.readyOrder || st.readyOrder.claimedByWaiterId !== w.id) {
+          w.state = 'returning';
+          w.stationId = null;
+          w.orderId = null;
+          w.waypoints = this._buildPath(w.x, w.y, w.homeX, w.homeY);
+          continue;
+        }
+        const arrived = this._stepAlongWaypoints(w, waiterSpeed, dt);
+        if (arrived) {
+          const ready = st.readyOrder;
+          st.readyOrder = null;
+          const target = this.customers.find((c) => c.id === ready.customerId && c.state !== 'leaving');
+          if (!target) {
+            w.state = 'returning';
+            w.stationId = null;
+            w.orderId = null;
+            w.waypoints = this._buildPath(w.x, w.y, w.homeX, w.homeY);
+            continue;
+          }
+          w.state = 'to_customer';
+          w.stationId = null;
+          w.orderId = target.id;
+          w.carryingRecipeId = ready.recipeId;
+          w.carryingGolden = ready.isGolden;
+          w.carryingFresh = ready.isFarmFresh;
+          w.bounce = 0.65;
+          const serveY = target.seatSide === 'bottom' ? target.y + 18 : target.y - 12;
+          w.waypoints = this._buildPath(w.x, w.y, target.x, serveY);
+        }
+      } else if (w.state === 'to_customer') {
+        const target = this.customers.find((c) => c.id === w.orderId && c.state !== 'leaving');
         if (!target) {
           w.state = 'returning';
           w.carryingRecipeId = null;
+          w.orderId = null;
+          w.waypoints = this._buildPath(w.x, w.y, w.homeX, w.homeY);
           continue;
         }
-        const dx = target.x - w.x;
-        const dy = target.y + 10 - w.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist <= 12) {
+        const arrived = this._stepAlongWaypoints(w, waiterSpeed, dt);
+        if (arrived) {
           this._completeServing(target, {
             isGolden: w.carryingGolden,
             isFarmFresh: w.carryingFresh,
           });
           w.state = 'returning';
           w.carryingRecipeId = null;
+          w.carryingGolden = false;
+          w.carryingFresh = false;
           w.orderId = null;
-        } else {
-          w.x += (dx / dist) * Math.min(dist, waiterSpeed * dt);
-          w.y += (dy / dist) * Math.min(dist, waiterSpeed * dt);
+          w.bounce = 0.7;
+          w.waypoints = this._buildPath(w.x, w.y, w.homeX, w.homeY);
         }
       } else if (w.state === 'returning') {
-        const dx = w.homeX - w.x;
-        const dy = w.homeY - w.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist <= 4) {
+        // Immediately pick up another ready order instead of wasting a trip home if one is waiting!
+        const waitingStation = this.stations.find((s) => s.readyOrder && !s.readyOrder.claimedByWaiterId);
+        if (waitingStation) {
+          const lay = STATION_LAYOUT[waitingStation.slot];
+          waitingStation.readyOrder.claimedByWaiterId = w.id;
+          w.state = 'to_pickup';
+          w.stationId = waitingStation.id;
+          w.orderId = waitingStation.readyOrder.customerId;
+          w.waypoints = this._buildPath(w.x, w.y, lay.pickupX, lay.pickupY);
+          continue;
+        }
+        const arrived = this._stepAlongWaypoints(w, waiterSpeed, dt);
+        if (arrived) {
           w.x = w.homeX;
           w.y = w.homeY;
+          w.facing = 'front';
           w.state = 'idle';
-        } else {
-          w.x += (dx / dist) * Math.min(dist, waiterSpeed * dt);
-          w.y += (dy / dist) * Math.min(dist, waiterSpeed * dt);
+        }
+      }
+    }
+
+    // Stuck-state recovery watchdog: ensure no 'cooking' customer is ever orphaned
+    for (const c of this.customers) {
+      if (c.state === 'cooking') {
+        const hasStation = this.stations.some(
+          (s) => s.activeOrderId === c.id || (s.readyOrder && s.readyOrder.customerId === c.id)
+        );
+        const hasWaiter = this.waiters.some((w) => w.orderId === c.id);
+        if (!hasStation && !hasWaiter) {
+          c.state = 'waiting';
         }
       }
     }
@@ -1918,7 +2467,10 @@ export class GameEngine {
       this.stations.filter((s) => s.unlocked).reduce((acc, s) => acc + s.level, 0) / Math.max(1, unlockedStationCount);
     const offlineMult = 1 + offlineLv * 0.25;
     const ratePerSec =
-      (1.25 + unlockedStationCount * 0.9 * (1 + (avgStationLv - 1) * 0.25) + this.tablesUnlocked * 0.4 + this.waiterLevel * 0.25) *
+      (1.25 +
+        unlockedStationCount * 0.9 * (1 + (avgStationLv - 1) * 0.25) +
+        (this.tablesUnlocked + (this.terraceUnlocked ? 2 : 0)) * 0.4 +
+        this.waiterLevel * 0.25) *
       this.getCoinMultiplier() *
       offlineMult;
     const idleCoins = Math.max(8, Math.round(elapsedSec * ratePerSec * 0.42));
@@ -1940,15 +2492,16 @@ export class GameEngine {
     return summary;
   }
 
-  // --- Save / Load Serialization (Supports v1, v2, and v3 seamlessly!) ---
+  // --- Save / Load Serialization (Supports v1, v2, v3, and v4 revision seamlessly!) ---
 
   serialize() {
     return {
       v: 3,
+      revision: 4,
       savedAt: Date.now(),
       ambiance: this.ambiance,
-      coins: this.coins,
-      gems: this.gems,
+      coins: Number.isFinite(this.coins) ? Math.max(0, Math.floor(this.coins)) : 0,
+      gems: Number.isFinite(this.gems) ? Math.max(0, Math.floor(this.gems)) : 0,
       level: this.level,
       xp: this.xp,
       totalDishesServed: this.totalDishesServed,
@@ -1961,6 +2514,7 @@ export class GameEngine {
       selectedSeed: this.selectedSeed,
       bedsUnlocked: this.bedsUnlocked,
       tablesUnlocked: this.tablesUnlocked,
+      terraceUnlocked: Boolean(this.terraceUnlocked),
       waiterLevel: this.waiterLevel,
       unlockedHats: [...this.unlockedHats],
       equippedHat: this.equippedHat,
@@ -1974,6 +2528,7 @@ export class GameEngine {
       claimedCatMilestones: { ...this.claimedCatMilestones },
       recipeServed: { ...this.recipeServed },
       claimedRecipeStars: { ...this.claimedRecipeStars },
+      claimedStationMilestones: { ...this.claimedStationMilestones },
       cratesCompleted: this.cratesCompleted,
       crateOrders: this.crateOrders,
       questsCompleted: this.questsCompleted,
@@ -2000,37 +2555,43 @@ export class GameEngine {
   }
 
   hydrate(data, { now = Date.now() } = {}) {
-    if (!data || (data.v !== 1 && data.v !== 2 && data.v !== 3)) return false;
+    if (!data || (data.v !== 1 && data.v !== 2 && data.v !== 3 && data.v !== 4)) return false;
+
+    const safeNonNeg = (val, fallback = 0) => {
+      const n = Number(val);
+      return Number.isFinite(n) && n >= 0 ? n : fallback;
+    };
 
     if (data.ambiance && AMBIANCE_MODES.some((m) => m.id === data.ambiance)) {
       this.ambiance = data.ambiance;
     }
-    this.coins = Number(data.coins) || 0;
-    this.gems = Number(data.gems) || 0;
-    this.level = Math.max(1, Number(data.level) || 1);
-    this.xp = Math.max(0, Number(data.xp) || 0);
-    this.totalDishesServed = Number(data.totalDishesServed) || 0;
-    this.totalCropsHarvested = Number(data.totalCropsHarvested) || 0;
-    this.goldenDishesCooked = Number(data.goldenDishesCooked) || 0;
-    this.boostCharge = Math.min(100, Math.max(0, Number(data.boostCharge) || 0));
-    this.tipJarLevel = Math.max(1, Number(data.tipJarLevel) || 1);
-    this.tipJarCoins = Math.min(this.getTipJarCap(), Math.max(0, Number(data.tipJarCoins) || 0));
+    this.coins = safeNonNeg(data.coins, 0);
+    this.gems = Math.floor(safeNonNeg(data.gems, 0));
+    this.level = Math.max(1, Math.floor(safeNonNeg(data.level, 1)));
+    this.xp = Math.floor(safeNonNeg(data.xp, 0));
+    this.totalDishesServed = Math.floor(safeNonNeg(data.totalDishesServed, 0));
+    this.totalCropsHarvested = Math.floor(safeNonNeg(data.totalCropsHarvested, 0));
+    this.goldenDishesCooked = Math.floor(safeNonNeg(data.goldenDishesCooked, 0));
+    this.boostCharge = Math.min(100, safeNonNeg(data.boostCharge, 0));
+    this.tipJarLevel = Math.max(1, Math.floor(safeNonNeg(data.tipJarLevel, 1)));
+    this.tipJarCoins = Math.min(this.getTipJarCap(), safeNonNeg(data.tipJarCoins, 0));
 
     if (data.pantry) {
       for (const id of CROP_ORDER) {
-        this.pantry[id] = Math.max(0, Number(data.pantry[id]) || 0);
+        this.pantry[id] = Math.floor(safeNonNeg(data.pantry[id], 0));
       }
     }
     if (data.selectedSeed && CROPS[data.selectedSeed]) {
       this.selectedSeed = data.selectedSeed;
     }
-    this.bedsUnlocked = Math.min(BED_LAYOUT.length, Math.max(2, Number(data.bedsUnlocked) || 2));
-    this.tablesUnlocked = Math.min(TABLE_LAYOUT.length, Math.max(2, Number(data.tablesUnlocked) || 2));
-    this.waiterLevel = Math.max(1, Number(data.waiterLevel) || 1);
+    this.bedsUnlocked = Math.min(BED_LAYOUT.length, Math.max(2, Math.floor(safeNonNeg(data.bedsUnlocked, 2))));
+    this.tablesUnlocked = Math.min(INDOOR_TABLE_COUNT, Math.max(2, Math.floor(safeNonNeg(data.tablesUnlocked, 2))));
+    this.terraceUnlocked = Boolean(data.terraceUnlocked);
+    this.waiterLevel = Math.max(1, Math.floor(safeNonNeg(data.waiterLevel, 1)));
     while (this.waiters.length < this.waiterLevel + 1) {
       const idx = this.waiters.length;
-      const homeX = WAITER_HOME_XS[idx] ?? 110 + idx * 55;
-      this.waiters.push(this._createWaiter(idx, CAT_BREEDS[(idx + 2) % 6].id, homeX, 496));
+      const homeX = WAITER_HOME_XS[idx] ?? 104 + idx * 52;
+      this.waiters.push(this._createWaiter(idx, CAT_BREEDS[(idx + 2) % 8].id, homeX, WAITER_HOME_Y));
     }
     if (Array.isArray(data.unlockedHats)) {
       this.unlockedHats = Array.from(new Set(['none', 'straw', ...data.unlockedHats]));
@@ -2046,21 +2607,21 @@ export class GameEngine {
     if (Array.isArray(data.featuredMenu)) {
       this.featuredMenu = Array.from(new Set(data.featuredMenu.filter((id) => Boolean(RECIPES[id])))).slice(0, 3);
     }
-    this.seasonIndex = Math.max(0, Number(data.seasonIndex) || 0) % SEASONS.length;
-    this.prestigeCount = Math.max(0, Number(data.prestigeCount) || 0);
-    this.acorns = Math.max(0, Number(data.acorns) || 0);
+    this.seasonIndex = Math.floor(safeNonNeg(data.seasonIndex, 0)) % SEASONS.length;
+    this.prestigeCount = Math.floor(safeNonNeg(data.prestigeCount, 0));
+    this.acorns = Math.floor(safeNonNeg(data.acorns, 0));
     if (data.prestigePerks && typeof data.prestigePerks === 'object') {
       for (const perk of PRESTIGE_PERKS) {
         this.prestigePerks[perk.id] = Math.min(
           perk.maxLevel,
-          Math.max(0, Number(data.prestigePerks[perk.id]) || 0)
+          Math.floor(safeNonNeg(data.prestigePerks[perk.id], 0))
         );
       }
     }
 
     if (data.catVisits) {
       for (const b of CAT_BREEDS) {
-        this.catVisits[b.id] = Math.max(0, Number(data.catVisits[b.id]) || 0);
+        this.catVisits[b.id] = Math.floor(safeNonNeg(data.catVisits[b.id], 0));
       }
     }
     if (data.claimedCatMilestones) {
@@ -2070,26 +2631,31 @@ export class GameEngine {
     }
     if (data.recipeServed) {
       for (const rid of RECIPE_ORDER) {
-        this.recipeServed[rid] = Math.max(0, Number(data.recipeServed[rid]) || 0);
+        this.recipeServed[rid] = Math.floor(safeNonNeg(data.recipeServed[rid], 0));
       }
     }
     if (data.claimedRecipeStars) {
       for (const rid of RECIPE_ORDER) {
-        this.claimedRecipeStars[rid] = Math.max(0, Number(data.claimedRecipeStars[rid]) || 0);
+        this.claimedRecipeStars[rid] = Math.floor(safeNonNeg(data.claimedRecipeStars[rid], 0));
+      }
+    }
+    if (data.claimedStationMilestones && typeof data.claimedStationMilestones === 'object') {
+      for (const s of STATIONS) {
+        this.claimedStationMilestones[s.id] = Math.floor(safeNonNeg(data.claimedStationMilestones[s.id], 0));
       }
     }
 
-    this.cratesCompleted = Number(data.cratesCompleted) || 0;
-    this.questsCompleted = Number(data.questsCompleted) || 0;
-    this.wokGamesPlayed = Number(data.wokGamesPlayed) || 0;
-    this.tutorialStep = Number(data.tutorialStep) || 0;
+    this.cratesCompleted = Math.floor(safeNonNeg(data.cratesCompleted, 0));
+    this.questsCompleted = Math.floor(safeNonNeg(data.questsCompleted, 0));
+    this.wokGamesPlayed = Math.floor(safeNonNeg(data.wokGamesPlayed, 0));
+    this.tutorialStep = Math.floor(safeNonNeg(data.tutorialStep, 0));
 
     if (Array.isArray(data.plots)) {
       for (const saved of data.plots) {
         const target = this.plots[saved.id];
         if (target) {
           target.cropId = saved.cropId && CROPS[saved.cropId] ? saved.cropId : null;
-          target.progress = Math.min(1, Math.max(0, Number(saved.progress) || 0));
+          target.progress = Math.min(1, safeNonNeg(saved.progress, 0));
           target.watered = Boolean(saved.watered);
           target.golden = Boolean(saved.golden);
         }
@@ -2101,13 +2667,16 @@ export class GameEngine {
         const target = this.stations.find((s) => s.id === saved.id);
         if (target) {
           target.unlocked = Boolean(saved.unlocked);
-          target.level = Math.max(1, Number(saved.level) || 1);
+          target.level = Math.min(STATION_MAX_LEVEL, Math.max(1, Math.floor(safeNonNeg(saved.level, 1))));
+          if (!data.claimedStationMilestones) {
+            this.claimedStationMilestones[target.id] = getStationMilestoneInfo(target.level).achievedCount;
+          }
         }
       }
     }
 
-    if (data.helpers?.pip) this.helpers.pip.level = Math.max(0, Number(data.helpers.pip.level) || 0);
-    if (data.helpers?.mochi_sprout) this.helpers.mochi_sprout.level = Math.max(0, Number(data.helpers.mochi_sprout.level) || 0);
+    if (data.helpers?.pip) this.helpers.pip.level = Math.floor(safeNonNeg(data.helpers.pip.level, 0));
+    if (data.helpers?.mochi_sprout) this.helpers.mochi_sprout.level = Math.floor(safeNonNeg(data.helpers.mochi_sprout.level, 0));
 
     if (Array.isArray(data.crateOrders) && data.crateOrders.length > 0) {
       this.crateOrders = data.crateOrders;

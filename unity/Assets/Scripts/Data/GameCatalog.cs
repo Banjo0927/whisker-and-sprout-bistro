@@ -151,15 +151,35 @@ namespace WhiskerSprout.Data
         public float vipBonus;
     }
 
+    [Serializable]
+    public sealed class StationMilestoneDef
+    {
+        public int level;
+        public float mult;
+        public int gemReward;
+        public string label;
+    }
+
     /// <summary>
-    /// Complete 1:1 C# port of Whisker &amp; Sprout Bistro's data catalog (crops, stations,
-    /// recipes, flavor synergies, cat friends + postcards, hats, visible decor, seasons, and perks).
+    /// Complete 1:1 C# port of Whisker &amp; Sprout Bistro's data catalog (crops, 5 stations,
+    /// 10 recipes, station milestones, flavor synergies, 11 cat friends + postcards, hats, decor, seasons, and perks).
     /// </summary>
     public static class GameCatalog
     {
+        public const int StationMaxLevel = 100;
+        public const int TerraceUnlockCost = 420;
         public static readonly int[] RecipeMasteryThresholds = { 4, 12, 28 };
-        public static readonly int[] BedUnlockCosts = { 0, 0, 75, 180, 360, 680 };
+        public static readonly int[] BedUnlockCosts = { 0, 0, 75, 180, 360, 680, 1200, 2100, 3600 };
         public static readonly int[] TableUnlockCosts = { 0, 0, 110, 260, 520, 920 };
+
+        public static readonly StationMilestoneDef[] StationMilestones =
+        {
+            new StationMilestoneDef { level = 10,  mult = 1.5f, gemReward = 2,  label = "Cozy Star" },
+            new StationMilestoneDef { level = 25,  mult = 2.0f, gemReward = 3,  label = "Local Favorite" },
+            new StationMilestoneDef { level = 50,  mult = 2.5f, gemReward = 5,  label = "Signature Craft" },
+            new StationMilestoneDef { level = 75,  mult = 3.2f, gemReward = 8,  label = "Master Kitchen" },
+            new StationMilestoneDef { level = 100, mult = 4.5f, gemReward = 12, label = "Golden Legend" },
+        };
 
         public static readonly CropDef[] Crops =
         {
@@ -173,22 +193,25 @@ namespace WhiskerSprout.Data
 
         public static readonly StationDef[] Stations =
         {
-            new StationDef { id = "juicer",   name = "Juice & Salad Bar",     shortName = "Juice Bar", unlockCost = 0,   baseUpgradeCost = 45,  unlockedByDefault = true,  recipes = new[] { "carrot_juice", "tomato_salad" },  slot = 0 },
-            new StationDef { id = "sandwich", name = "Bagel & Toast Counter", shortName = "Toast Bar", unlockCost = 90,  baseUpgradeCost = 110, unlockedByDefault = false, recipes = new[] { "garden_bagel", "sprout_sandwich" }, slot = 1 },
-            new StationDef { id = "skillet",  name = "Cozy Skillet Stove",    shortName = "Skillet",   unlockCost = 260, baseUpgradeCost = 240, unlockedByDefault = false, recipes = new[] { "tomato_pasta", "potato_soup" },     slot = 2 },
-            new StationDef { id = "hearth",   name = "Sweet Hearth & Grill",  shortName = "Hearth",    unlockCost = 580, baseUpgradeCost = 460, unlockedByDefault = false, recipes = new[] { "berry_cake", "shroom_burger" },     slot = 3 },
+            new StationDef { id = "juicer",    name = "Juice & Salad Bar",       shortName = "Juice Bar", unlockCost = 0,   baseUpgradeCost = 45,  unlockedByDefault = true,  recipes = new[] { "carrot_juice", "tomato_salad" },  slot = 0 },
+            new StationDef { id = "sandwich",  name = "Bagel & Toast Counter",   shortName = "Toast Bar", unlockCost = 90,  baseUpgradeCost = 110, unlockedByDefault = false, recipes = new[] { "garden_bagel", "sprout_sandwich" }, slot = 1 },
+            new StationDef { id = "skillet",   name = "Cozy Skillet Stove",      shortName = "Skillet",   unlockCost = 260, baseUpgradeCost = 240, unlockedByDefault = false, recipes = new[] { "tomato_pasta", "potato_soup" },     slot = 2 },
+            new StationDef { id = "hearth",    name = "Sweet Hearth & Grill",    shortName = "Hearth",    unlockCost = 580, baseUpgradeCost = 460, unlockedByDefault = false, recipes = new[] { "berry_cake", "shroom_burger" },     slot = 3 },
+            new StationDef { id = "drink_bar", name = "Milkshake & Coffee Bar",  shortName = "Shake Bar", unlockCost = 150, baseUpgradeCost = 145, unlockedByDefault = false, recipes = new[] { "berry_milkshake", "catpuccino" },   slot = 4 },
         };
 
         public static readonly RecipeDef[] Recipes =
         {
-            new RecipeDef { id = "carrot_juice",    name = "Carrot Fizz Juice",     desc = "Chilled sweet carrot nectar with a fizzy citrus twist.",        stationId = "juicer",   cropId = "carrot",   tags = new[] { FlavorTag.Fresh, FlavorTag.Sweet },   basePrice = 24,  cookTime = 3.4f, xp = 12, unlockLevel = 1 },
-            new RecipeDef { id = "tomato_salad",    name = "Sunny Garden Salad",    desc = "Crisp meadow greens tossed with sun-ripened tomatoes.",         stationId = "juicer",   cropId = "tomato",   tags = new[] { FlavorTag.Fresh },                    basePrice = 36,  cookTime = 4.0f, xp = 16, unlockLevel = 1 },
-            new RecipeDef { id = "garden_bagel",    name = "Toasty Honey Bagel",    desc = "Chewy golden wheat bagel glazed with warm meadow honey.",       stationId = "sandwich", cropId = "wheat",    tags = new[] { FlavorTag.Sweet, FlavorTag.Hearty },  basePrice = 54,  cookTime = 4.4f, xp = 22, unlockLevel = 1 },
-            new RecipeDef { id = "sprout_sandwich", name = "Sprout Club Sandwich",  desc = "Triple-decker toasted club layered with juicy sun tomatoes.",   stationId = "sandwich", cropId = "tomato",   tags = new[] { FlavorTag.Fresh, FlavorTag.Hearty },  basePrice = 72,  cookTime = 5.0f, xp = 28, unlockLevel = 2 },
-            new RecipeDef { id = "tomato_pasta",    name = "Creamy Tomato Pasta",   desc = "Silky ribbon pasta simmered in rich heirloom tomato cream.",    stationId = "skillet",  cropId = "tomato",   tags = new[] { FlavorTag.Hearty },                   basePrice = 115, cookTime = 5.6f, xp = 38, unlockLevel = 2 },
-            new RecipeDef { id = "potato_soup",     name = "Cloud Potato Chowder",  desc = "Velvety warm potato chowder topped with fresh garden herbs.",   stationId = "skillet",  cropId = "potato",   tags = new[] { FlavorTag.Hearty, FlavorTag.Cozy },   basePrice = 145, cookTime = 6.2f, xp = 46, unlockLevel = 2 },
-            new RecipeDef { id = "berry_cake",      name = "Berry Cream Shortcake", desc = "Fluffy sponge cake crowned with whipped cream and berries.",    stationId = "hearth",   cropId = "berry",    tags = new[] { FlavorTag.Sweet, FlavorTag.Cozy },    basePrice = 220, cookTime = 6.8f, xp = 64, unlockLevel = 3 },
-            new RecipeDef { id = "shroom_burger",   name = "Royal Shroom Burger",   desc = "Savory glazed moon-shroom burger on a toasted brioche bun.",    stationId = "hearth",   cropId = "mushroom", tags = new[] { FlavorTag.Hearty, FlavorTag.Cozy },   basePrice = 295, cookTime = 7.4f, xp = 82, unlockLevel = 4 },
+            new RecipeDef { id = "carrot_juice",    name = "Carrot Fizz Juice",     desc = "Chilled sweet carrot nectar with a fizzy citrus twist.",        stationId = "juicer",    cropId = "carrot",   tags = new[] { FlavorTag.Fresh, FlavorTag.Sweet },   basePrice = 24,  cookTime = 3.4f, xp = 12, unlockLevel = 1 },
+            new RecipeDef { id = "tomato_salad",    name = "Sunny Garden Salad",    desc = "Crisp meadow greens tossed with sun-ripened tomatoes.",         stationId = "juicer",    cropId = "tomato",   tags = new[] { FlavorTag.Fresh },                    basePrice = 36,  cookTime = 4.0f, xp = 16, unlockLevel = 1 },
+            new RecipeDef { id = "garden_bagel",    name = "Toasty Honey Bagel",    desc = "Chewy golden wheat bagel glazed with warm meadow honey.",       stationId = "sandwich",  cropId = "wheat",    tags = new[] { FlavorTag.Sweet, FlavorTag.Hearty },  basePrice = 54,  cookTime = 4.4f, xp = 22, unlockLevel = 1 },
+            new RecipeDef { id = "berry_milkshake", name = "Creamy Cherry Shake",   desc = "Whipped oat-cream milkshake crowned with a sweet ruby cherry.", stationId = "drink_bar", cropId = "wheat",    tags = new[] { FlavorTag.Sweet, FlavorTag.Fresh },   basePrice = 68,  cookTime = 3.3f, xp = 24, unlockLevel = 1 },
+            new RecipeDef { id = "sprout_sandwich", name = "Sprout Club Sandwich",  desc = "Triple-decker toasted club layered with juicy sun tomatoes.",   stationId = "sandwich",  cropId = "tomato",   tags = new[] { FlavorTag.Fresh, FlavorTag.Hearty },  basePrice = 72,  cookTime = 5.0f, xp = 28, unlockLevel = 2 },
+            new RecipeDef { id = "tomato_pasta",    name = "Creamy Tomato Pasta",   desc = "Silky ribbon pasta simmered in rich heirloom tomato cream.",    stationId = "skillet",   cropId = "tomato",   tags = new[] { FlavorTag.Hearty },                   basePrice = 115, cookTime = 5.6f, xp = 38, unlockLevel = 2 },
+            new RecipeDef { id = "potato_soup",     name = "Cloud Potato Chowder",  desc = "Velvety warm potato chowder topped with fresh garden herbs.",   stationId = "skillet",   cropId = "potato",   tags = new[] { FlavorTag.Hearty, FlavorTag.Cozy },   basePrice = 145, cookTime = 6.2f, xp = 46, unlockLevel = 2 },
+            new RecipeDef { id = "catpuccino",      name = "Velvet Catpuccino",     desc = "Foamy roasted berry-cream latte with adorable kitty foam art.", stationId = "drink_bar", cropId = "berry",    tags = new[] { FlavorTag.Sweet, FlavorTag.Cozy },    basePrice = 185, cookTime = 4.1f, xp = 54, unlockLevel = 3 },
+            new RecipeDef { id = "berry_cake",      name = "Berry Cream Shortcake", desc = "Fluffy sponge cake crowned with whipped cream and berries.",    stationId = "hearth",    cropId = "berry",    tags = new[] { FlavorTag.Sweet, FlavorTag.Cozy },    basePrice = 220, cookTime = 6.8f, xp = 64, unlockLevel = 3 },
+            new RecipeDef { id = "shroom_burger",   name = "Royal Shroom Burger",   desc = "Savory glazed moon-shroom burger on a toasted brioche bun.",    stationId = "hearth",    cropId = "mushroom", tags = new[] { FlavorTag.Hearty, FlavorTag.Cozy },   basePrice = 295, cookTime = 7.4f, xp = 82, unlockLevel = 4 },
         };
 
         public static readonly CatBreedDef[] CatBreeds =
@@ -200,6 +223,8 @@ namespace WhiskerSprout.Data
             new CatBreedDef { id = "lavender",     name = "Taro",        title = "Cozy Poet",          bio = "Doodles tiny haikus on gingham napkins while slurping pasta.",         postcardTitle = "Napkin Haiku #14",             postcardNote = "\"Warm bowl in soft light / Little paws knead gentle dough / Home smells like sprouts.\"",    favRecipe = "tomato_pasta",    milestoneVisits = 4, gemReward = 4, isVip = false },
             new CatBreedDef { id = "siamese",      name = "Latte",       title = "Gentle Connoisseur", bio = "Sniffs out organic farm-fresh sprouts from three blocks away.",        postcardTitle = "Bistro Tasting Ledger",        postcardNote = "\"Crispness: 10/10. Cozy ambiance: 11/10. Taste the meadow morning! — Latte\"",               favRecipe = "sprout_sandwich", milestoneVisits = 4, gemReward = 4, isVip = false },
             new CatBreedDef { id = "sakura",       name = "Sakura",      title = "Blossom Painter",    bio = "Paints watercolor flowers and adores sweet berry shortcake.",          postcardTitle = "Watercolor Sketch",            postcardNote = "\"Painted your archway during golden hour! Always feels like spring. — Sakura\"",             favRecipe = "berry_cake",      milestoneVisits = 4, gemReward = 4, isVip = false },
+            new CatBreedDef { id = "gray_striped", name = "Pebble",      title = "Milkshake Fanatic",  bio = "Always first through the wooden archway whenever cold shakes swirl.",  postcardTitle = "Striped Coaster Sketch",       postcardNote = "\"Two cherry shakes and a cozy chair by the archway — pure purrfection! — Pebble\"",          favRecipe = "berry_milkshake", milestoneVisits = 3, gemReward = 3, isVip = false },
+            new CatBreedDef { id = "brown_tabby",  name = "Chestnut",    title = "Terrace Regular",    bio = "Loves sipping warm catpuccinos on the sunlit wooden terrace.",         postcardTitle = "Pressed Leaf Postcard",        postcardNote = "\"The wooden terrace breeze and foam art here beat every cafe in town! — Chestnut\"",         favRecipe = "catpuccino",      milestoneVisits = 4, gemReward = 4, isVip = false },
             new CatBreedDef { id = "chef_truffle", name = "Sir Truffle", title = "VIP Gourmet Critic", bio = "Travels by train to award stars and sparkling gems to cozy bistros.",  postcardTitle = "Golden Whisker Review",        postcardNote = "\"Magnificent! A humble farm-to-bistro gem with unmistakable heart! — Sir Truffle\"",         favRecipe = "potato_soup",     milestoneVisits = 2, gemReward = 5, isVip = true  },
             new CatBreedDef { id = "lion_vip",     name = "King Leo",    title = "VIP Royal Foodie",   bio = "Generous lion-mane kitty who tips extravagantly for hearty feasts!",   postcardTitle = "Royal Decree of Coziness",     postcardNote = "\"By royal paw, Whisker & Sprout is the coziest dining hall in the kingdom! — King Leo\"",    favRecipe = "shroom_burger",   milestoneVisits = 2, gemReward = 6, isVip = true  },
         };
@@ -249,6 +274,26 @@ namespace WhiskerSprout.Data
         public static HatDef GetHat(string id) => Array.Find(Hats, h => h.id == id) ?? Hats[0];
         public static DecorDef GetDecor(string id) => Array.Find(DecorItems, d => d.id == id);
         public static PrestigePerkDef GetPerk(string id) => Array.Find(PrestigePerks, p => p.id == id);
+
+        public static float GetStationMilestoneMultiplier(int level)
+        {
+            float mult = 1f;
+            for (int i = 0; i < StationMilestones.Length; i++)
+            {
+                if (level >= StationMilestones[i].level) mult = StationMilestones[i].mult;
+            }
+            return mult;
+        }
+
+        public static int GetStationMilestoneCount(int level)
+        {
+            int count = 0;
+            for (int i = 0; i < StationMilestones.Length; i++)
+            {
+                if (level >= StationMilestones[i].level) count++;
+            }
+            return count;
+        }
 
         public static int GetRecipeMasteryStars(int servedCount)
         {

@@ -32,6 +32,9 @@ let upgradeSubTab = 'stations'; // 'stations' | 'helpers' | 'decor'
 let questSubTab = 'quests'; // 'quests' | 'crates' | 'menu'
 let albumSubTab = 'cats'; // 'cats' | 'recipes' | 'hats' | 'seasons'
 let selectedPostcardCatId = null;
+let activeStationPopoverId = null;
+let leftRailCollapsed = false;
+let terraceViewFocused = false;
 let wokModalOpen = false;
 let toastTimer = null;
 let lastPantryKey = '';
@@ -266,6 +269,28 @@ const engine = new GameEngine({
         saveGame();
         if (getEffectiveSheet()) renderSheet();
         break;
+      case 'stationMilestone':
+        audio.playLevelUp();
+        burstSparkles();
+        showToast(`⭐ ${evt.milestone.label} (Lv.${evt.level})! +${evt.milestone.gemReward} 💎 & x${evt.milestone.mult} value!`, 3200);
+        saveGame();
+        if (activeStationPopoverId) renderStationPopover();
+        if (getEffectiveSheet()) renderSheet();
+        break;
+      case 'terraceUnlocked':
+        audio.playLevelUp();
+        burstSparkles();
+        showToast('🌿 Outdoor Wooden Terrace Open! Extra sunny tables unlocked!', 3200);
+        renderer.scrollToWorldY(210);
+        saveGame();
+        if (getEffectiveSheet()) renderSheet();
+        break;
+      case 'pantryRestocked':
+        audio.playHarvest();
+        showToast(`🧺 Restocked +${evt.qty} ${CROPS[evt.cropId]?.shortName || 'crops'} for Farm-Fresh bonus!`);
+        saveGame();
+        if (activeStationPopoverId) renderStationPopover();
+        break;
       case 'stationUnlocked':
       case 'stationUpgraded':
       case 'bedUnlocked':
@@ -281,6 +306,7 @@ const engine = new GameEngine({
           showToast(`🚚 Crate Sent! +${formatNumber(evt.rewardCoins)} 🐾 +${evt.rewardGems} 💎`);
         }
         saveGame();
+        if (activeStationPopoverId) renderStationPopover();
         if (getEffectiveSheet()) renderSheet();
         break;
       default:
@@ -323,7 +349,128 @@ if (typeof ResizeObserver !== 'undefined' && canvasWrap) {
   ro.observe(canvasWrap);
 }
 
-// --- Popover Helpers (Mobile Pantry & Meadow Seed Picker) ---
+// --- Popover Helpers (Mobile Pantry, Meadow Seed Picker & Station Upgrade Popover) ---
+function closeStationPopover() {
+  activeStationPopoverId = null;
+  document.getElementById('station-popover')?.classList.add('hidden');
+}
+
+function renderStationPopover() {
+  if (!activeStationPopoverId) return;
+  const stats = engine.getStationStats(activeStationPopoverId);
+  if (!stats) {
+    closeStationPopover();
+    return;
+  }
+  const pop = document.getElementById('station-popover');
+  if (!pop) return;
+  pop.classList.remove('hidden');
+
+  const portraitHost = document.getElementById('station-pop-portrait');
+  if (portraitHost) {
+    portraitHost.innerHTML = '';
+    portraitHost.appendChild(
+      createPortraitCanvas((ctx) => {
+        drawDishIcon(ctx, stats.primaryRecipeId, 22, 23, 1.55, false);
+      })
+    );
+  }
+
+  document.getElementById('station-pop-name').textContent = stats.def.name;
+  document.getElementById('station-pop-lv').textContent = stats.unlocked
+    ? `Lv. ${stats.level} / ${stats.maxLevel} • x${stats.milestone.activeMult} Milestone Bonus`
+    : 'Locked Station — Ready to Build!';
+
+  // Milestone bar
+  const ms = stats.milestone;
+  const msLabel = document.getElementById('station-pop-ms-label');
+  const msReward = document.getElementById('station-pop-ms-reward');
+  const msFill = document.getElementById('station-pop-ms-fill');
+  if (ms.nextMilestone) {
+    msLabel.textContent = `Next Milestone: Lv.${ms.nextMilestone.level} (${ms.nextMilestone.label})`;
+    msReward.textContent = `x${ms.nextMilestone.mult} • +${ms.nextMilestone.gemReward}💎`;
+    msFill.style.width = `${Math.max(4, Math.round(ms.progress * 100))}%`;
+  } else {
+    msLabel.textContent = 'All Station Milestones Complete!';
+    msReward.textContent = `MAX x${ms.activeMult} ⭐`;
+    msFill.style.width = '100%';
+  }
+
+  document.getElementById('station-pop-rev').textContent = stats.isMax
+    ? `🪙 ${formatNumber(stats.revenuePerServing)}`
+    : `🪙 ${formatNumber(stats.revenuePerServing)} → ${formatNumber(stats.nextRevenuePerServing)}`;
+  document.getElementById('station-pop-time').textContent = stats.isMax
+    ? `⏱️ ${stats.cookDuration.toFixed(1)}s`
+    : `⏱️ ${stats.cookDuration.toFixed(1)}s → ${stats.nextCookDuration.toFixed(1)}s`;
+
+  // Non-blocking Farm Stock hint (shows fresh crop count + optional Restock/Farm shortcuts)
+  const stockEl = document.getElementById('station-pop-stock');
+  if (stockEl && stats.primaryRec) {
+    const crop = CROPS[stats.primaryRec.cropId];
+    if (crop) {
+      stockEl.classList.remove('hidden');
+      const qty = stats.cropStock;
+      const restockCost = Math.max(12, Math.round(crop.sellValue * 3 * 1.15));
+      stockEl.innerHTML = '';
+      const msg = document.createElement('span');
+      msg.textContent =
+        qty > 0
+          ? `${crop.emoji} Fresh Stock: ${qty} (+50% Farm-Fresh!)`
+          : `${crop.emoji} Low stock — using basic supply`;
+      stockEl.appendChild(msg);
+
+      if (qty <= 1) {
+        const actions = document.createElement('div');
+        actions.className = 'station-stock-actions';
+
+        const restockBtn = document.createElement('button');
+        restockBtn.type = 'button';
+        restockBtn.className = 'mini-pill-btn restock';
+        restockBtn.textContent = `+3 (🪙${restockCost})`;
+        restockBtn.disabled = engine.coins < restockCost || crop.unlockLevel > engine.level;
+        restockBtn.addEventListener('click', () => {
+          engine.buyPantryRestock(crop.id, 3);
+          updateHud();
+          renderStationPopover();
+        });
+        actions.appendChild(restockBtn);
+
+        const farmBtn = document.createElement('button');
+        farmBtn.type = 'button';
+        farmBtn.className = 'mini-pill-btn';
+        farmBtn.textContent = 'Farm 🌱';
+        farmBtn.addEventListener('click', () => {
+          closeStationPopover();
+          switchScene('meadow');
+        });
+        actions.appendChild(farmBtn);
+        stockEl.appendChild(actions);
+      }
+    }
+  }
+
+  const upgBtn = document.getElementById('btn-station-pop-upgrade');
+  if (upgBtn) {
+    if (stats.isMax) {
+      upgBtn.textContent = 'MAX LEVEL ⭐';
+      upgBtn.disabled = true;
+    } else if (!stats.unlocked) {
+      upgBtn.textContent = `Unlock Station • 🪙 ${formatNumber(stats.upgradeCost)}`;
+      upgBtn.disabled = !stats.canAfford;
+    } else {
+      upgBtn.textContent = `Upgrade to Lv.${stats.level + 1} • 🪙 ${formatNumber(stats.upgradeCost)}`;
+      upgBtn.disabled = !stats.canAfford;
+    }
+  }
+}
+
+function openStationPopover(stationId) {
+  closePopovers();
+  activeStationPopoverId = stationId;
+  audio.playTab();
+  renderStationPopover();
+}
+
 function closePopovers() {
   const seedPop = document.getElementById('seed-popover');
   const seedBtn = document.getElementById('btn-seed-switcher');
@@ -334,7 +481,22 @@ function closePopovers() {
   const pantryBtn = document.getElementById('btn-pantry-toggle');
   if (pantryPop) pantryPop.classList.add('hidden');
   if (pantryBtn) pantryBtn.setAttribute('aria-expanded', 'false');
+
+  closeStationPopover();
 }
+
+document.getElementById('btn-station-pop-close')?.addEventListener('click', () => {
+  closeStationPopover();
+  audio.playTab();
+});
+
+document.getElementById('btn-station-pop-upgrade')?.addEventListener('click', () => {
+  if (!activeStationPopoverId) return;
+  if (engine.upgradeOrUnlockStation(activeStationPopoverId)) {
+    updateHud();
+    renderStationPopover();
+  }
+});
 
 document.addEventListener('pointerdown', (e) => {
   const target = e.target;
@@ -345,6 +507,9 @@ document.addEventListener('pointerdown', (e) => {
   if (!target.closest?.('.mobile-pantry-wrap')) {
     document.getElementById('pantry-popover')?.classList.add('hidden');
     document.getElementById('btn-pantry-toggle')?.setAttribute('aria-expanded', 'false');
+  }
+  if (!target.closest?.('#station-popover') && target !== canvas) {
+    closeStationPopover();
   }
 });
 
@@ -368,8 +533,64 @@ document.getElementById('btn-seed-switcher')?.addEventListener('click', (e) => {
   audio.playTab();
 });
 
-// --- Pointer & Intent-Locked Swipe Gardening Controls ---
+// --- Floating Reference-Inspired Left & Right HUD Rail Actions ---
+document.getElementById('btn-rail-toggle')?.addEventListener('click', () => {
+  leftRailCollapsed = !leftRailCollapsed;
+  document.getElementById('hud-rail-left-items')?.classList.toggle('collapsed', leftRailCollapsed);
+  const toggleBtn = document.getElementById('btn-rail-toggle');
+  if (toggleBtn) {
+    toggleBtn.textContent = leftRailCollapsed ? '▼' : '▲';
+    toggleBtn.setAttribute('aria-expanded', String(!leftRailCollapsed));
+  }
+  audio.playTab();
+});
+
+document.getElementById('rail-btn-shop')?.addEventListener('click', () => openDrawer('upgrades', 'stations'));
+document.getElementById('rail-btn-quests')?.addEventListener('click', () => openDrawer('quests', 'quests'));
+document.getElementById('rail-btn-album')?.addEventListener('click', () => openDrawer('album', 'cats'));
+document.getElementById('rail-btn-crates')?.addEventListener('click', () => openDrawer('quests', 'crates'));
+document.getElementById('rail-btn-boost')?.addEventListener('click', () => {
+  if (!engine.activateHappyHour()) {
+    showToast(
+      engine.boostTimer > 0
+        ? `✨ Happy Hour active (${Math.ceil(engine.boostTimer)}s left)!`
+        : `⚡ Serve dishes & harvest to charge Happy Hour (${Math.floor(engine.boostCharge)}%)!`
+    );
+  }
+  updateHud();
+});
+document.getElementById('rail-btn-farm')?.addEventListener('click', () => {
+  switchScene(engine.activeScene === 'bistro' ? 'meadow' : 'bistro');
+});
+document.getElementById('rail-btn-wok')?.addEventListener('click', () => openWokModal());
+document.getElementById('rail-btn-menu')?.addEventListener('click', () => openDrawer('quests', 'menu'));
+document.getElementById('rail-btn-camera')?.addEventListener('click', () => {
+  audio.playTab();
+  if (engine.activeScene === 'bistro') {
+    terraceViewFocused = !terraceViewFocused;
+    renderer.scrollToWorldY(terraceViewFocused ? 185 : 670);
+  } else {
+    terraceViewFocused = !terraceViewFocused;
+    renderer.scrollToWorldY(terraceViewFocused ? 560 : 180);
+  }
+  updateHud();
+});
+
+document.getElementById('btn-growth-expand')?.addEventListener('click', () => {
+  const g = engine.getBistroGrowthProgress();
+  if (engine.canPrestige() && g.percent >= 100) {
+    openDrawer('album', 'seasons');
+  } else {
+    openDrawer('upgrades', 'stations');
+  }
+});
+
+// --- Pointer, Smooth Camera Panning, Wheel Zoom & Swipe Gardening Controls ---
 let isDragging = false;
+let dragMode = 'tap'; // 'tap' | 'pan' | 'farm_swipe'
+let dragStartX = 0;
+let dragStartY = 0;
+let dragLastY = 0;
 let dragPlotIntent = 'auto';
 const touchedPlotsThisDrag = new Set();
 
@@ -431,10 +652,22 @@ function handleWorldInteraction(clientX, clientY, isDragMove = false) {
     if (collected === 0) {
       showToast('🍯 Happy cat guests will drop tips here as they dine!');
     }
+  } else if (hit.kind === 'station_upgrade') {
+    openStationPopover(hit.stationId);
   } else if (hit.kind === 'station') {
-    const res = engine.tapCookingStation(hit.stationId);
-    if (res?.action === 'locked') {
+    const st = engine.stations.find((s) => s.id === hit.stationId);
+    if (!st || !st.unlocked || !st.activeOrderId) {
+      openStationPopover(hit.stationId);
+    } else {
+      engine.tapCookingStation(hit.stationId);
+    }
+  } else if (hit.kind === 'locked_terrace') {
+    const cost = engine.getTerraceUnlockCost();
+    if (cost !== null && engine.coins >= cost) {
+      engine.unlockTerrace();
+    } else {
       openDrawer('upgrades', 'stations');
+      showToast(`🌿 Save 🪙 ${formatNumber(cost)} to expand the Outdoor Wooden Terrace!`);
     }
   } else if (hit.kind === 'customer') {
     engine.tapCustomer(hit.customerId);
@@ -447,26 +680,72 @@ function handleWorldInteraction(clientX, clientY, isDragMove = false) {
 canvas.addEventListener('pointerdown', (e) => {
   closePopovers();
   isDragging = true;
+  dragStartX = e.clientX;
+  dragStartY = e.clientY;
+  dragLastY = e.clientY;
   dragPlotIntent = 'auto';
   touchedPlotsThisDrag.clear();
   canvas.setPointerCapture?.(e.pointerId);
-  handleWorldInteraction(e.clientX, e.clientY, false);
+
+  const { x, y } = renderer.screenToWorld(e.clientX, e.clientY);
+  const hit = renderer.hitTest(x, y);
+  if (engine.activeScene === 'meadow' && hit?.kind === 'plot') {
+    dragMode = 'farm_swipe';
+    handleWorldInteraction(e.clientX, e.clientY, false);
+  } else {
+    dragMode = 'tap';
+  }
 });
 
 canvas.addEventListener('pointermove', (e) => {
   if (!isDragging) return;
-  if (engine.activeScene === 'meadow') {
+  if (dragMode === 'farm_swipe') {
     handleWorldInteraction(e.clientX, e.clientY, true);
+    return;
   }
+  const dyTotal = e.clientY - dragStartY;
+  const dxTotal = e.clientX - dragStartX;
+  if (dragMode === 'tap' && Math.hypot(dxTotal, dyTotal) > 8) {
+    dragMode = 'pan';
+  }
+  if (dragMode === 'pan') {
+    const deltaY = e.clientY - dragLastY;
+    renderer.panBy(deltaY);
+  }
+  dragLastY = e.clientY;
 });
 
-const endDrag = () => {
+const endDrag = (e) => {
+  if (!isDragging) return;
+  const wasTap = dragMode === 'tap';
   isDragging = false;
+  dragMode = 'tap';
   dragPlotIntent = 'auto';
   touchedPlotsThisDrag.clear();
+  if (wasTap && e?.clientX !== undefined) {
+    handleWorldInteraction(e.clientX, e.clientY, false);
+  }
 };
 canvas.addEventListener('pointerup', endDrag);
-canvas.addEventListener('pointercancel', endDrag);
+canvas.addEventListener('pointercancel', () => {
+  isDragging = false;
+  dragMode = 'tap';
+  dragPlotIntent = 'auto';
+  touchedPlotsThisDrag.clear();
+});
+
+canvas.addEventListener(
+  'wheel',
+  (e) => {
+    e.preventDefault();
+    if (e.ctrlKey || e.metaKey) {
+      renderer.zoomBy(e.deltaY > 0 ? -0.08 : 0.08);
+    } else {
+      renderer.panBy(-e.deltaY * 0.75);
+    }
+  },
+  { passive: false }
+);
 
 // --- Adaptive Navigation, Scene Switching & Persistent Desktop Command Deck ---
 function syncActiveNavHighlight() {
@@ -505,6 +784,7 @@ function syncSceneBadge() {
 function switchScene(scene) {
   audio.startBgmIfAllowed();
   engine.activeScene = scene;
+  terraceViewFocused = false;
   closePopovers();
   if (!isDesktopLayout()) {
     closeDrawer();
@@ -515,6 +795,7 @@ function switchScene(scene) {
   document.getElementById('meadow-dock')?.classList.toggle('hidden', scene !== 'meadow');
   syncActiveNavHighlight();
   renderer.resize();
+  renderer.focusOnScene(scene);
   renderSeedRow();
   updateHud();
 }
@@ -851,7 +1132,16 @@ function renderPantryStrip() {
 }
 
 function hasAffordableUpgrade() {
-  if (engine.stations.some((s) => engine.coins >= engine.getStationUpgradeCost(s.id))) return true;
+  if (
+    engine.stations.some((s) => {
+      const c = engine.getStationUpgradeCost(s.id);
+      return c !== null && engine.coins >= c;
+    })
+  ) {
+    return true;
+  }
+  const terraceCost = engine.getTerraceUnlockCost();
+  if (terraceCost !== null && engine.coins >= terraceCost) return true;
   const bedCost = engine.getNextBedCost();
   if (bedCost !== null && engine.coins >= bedCost) return true;
   const tblCost = engine.getNextTableCost();
@@ -878,6 +1168,7 @@ function computeSheetSignature() {
     Math.floor(engine.gems),
     engine.acorns,
     engine.level,
+    engine.terraceUnlocked ? 1 : 0,
     readyQ,
     readyC,
     albumClaims,
@@ -936,35 +1227,88 @@ function updateHud() {
     document.getElementById('goal-text').textContent = goal.text;
   }
 
-  // Action bar: Wok Toss button state
+  // Action bar + Right Rail: Wok Toss button state
   const wokBtn = document.getElementById('btn-wok');
   const wokTag = document.getElementById('wok-tag');
+  const railWokSub = document.getElementById('rail-wok-sub');
   if (engine.wokCooldown > 0) {
     wokBtn.classList.add('cooldown');
-    wokTag.textContent = `${Math.ceil(engine.wokCooldown)}s`;
+    const txt = `${Math.ceil(engine.wokCooldown)}s`;
+    wokTag.textContent = txt;
+    if (railWokSub) railWokSub.textContent = txt;
   } else {
     wokBtn.classList.remove('cooldown');
     wokTag.textContent = 'Wok!';
+    if (railWokSub) railWokSub.textContent = 'Wok';
   }
 
-  // Action bar: Happy Hour x2 button state
+  // Action bar + Left Rail: Happy Hour x2 button state
   const boostBtn = document.getElementById('btn-boost');
   const boostLabel = document.getElementById('boost-label');
   const boostSub = document.getElementById('boost-sub');
+  const railBoostBtn = document.getElementById('rail-btn-boost');
+  const railBoostSub = document.getElementById('rail-boost-sub');
   if (engine.boostTimer > 0) {
     boostBtn.classList.remove('ready');
     boostBtn.classList.add('active');
     boostLabel.textContent = 'x2!';
-    boostSub.textContent = `${Math.ceil(engine.boostTimer)}s`;
+    const tStr = `${Math.ceil(engine.boostTimer)}s`;
+    boostSub.textContent = tStr;
+    if (railBoostBtn) {
+      railBoostBtn.classList.remove('ready');
+      railBoostBtn.classList.add('active');
+    }
+    if (railBoostSub) railBoostSub.textContent = tStr;
   } else if (engine.boostCharge >= 100) {
     boostBtn.classList.add('ready');
     boostBtn.classList.remove('active');
     boostLabel.textContent = 'x2!';
     boostSub.textContent = 'GO!';
+    if (railBoostBtn) {
+      railBoostBtn.classList.add('ready');
+      railBoostBtn.classList.remove('active');
+    }
+    if (railBoostSub) railBoostSub.textContent = 'GO!';
   } else {
     boostBtn.classList.remove('ready', 'active');
     boostLabel.textContent = 'x2';
-    boostSub.textContent = `${Math.floor(engine.boostCharge)}%`;
+    const pctStr = `${Math.floor(engine.boostCharge)}%`;
+    boostSub.textContent = pctStr;
+    if (railBoostBtn) railBoostBtn.classList.remove('ready', 'active');
+    if (railBoostSub) railBoostSub.textContent = pctStr;
+  }
+
+  // Right Rail: Farm/Bistro switcher & Camera Terrace jump labels
+  const railFarmIcon = document.getElementById('rail-farm-icon');
+  const railFarmLabel = document.getElementById('rail-farm-label');
+  if (railFarmIcon && railFarmLabel) {
+    railFarmIcon.textContent = engine.activeScene === 'bistro' ? '🌱' : '🍽️';
+    railFarmLabel.textContent = engine.activeScene === 'bistro' ? 'Farm' : 'Bistro';
+  }
+  const railCamIcon = document.getElementById('rail-cam-icon');
+  const railCamLabel = document.getElementById('rail-cam-label');
+  if (railCamIcon && railCamLabel) {
+    if (engine.activeScene === 'bistro') {
+      railCamIcon.textContent = terraceViewFocused ? '🍽️' : '🌿';
+      railCamLabel.textContent = terraceViewFocused ? 'Hall' : 'Terrace';
+    } else {
+      railCamIcon.textContent = terraceViewFocused ? '🏡' : '💧';
+      railCamLabel.textContent = terraceViewFocused ? 'Top' : 'Well';
+    }
+  }
+
+  // Bottom Bistro Growth Progress Bar
+  const growth = engine.getBistroGrowthProgress();
+  const growthLabel = document.getElementById('growth-bar-label');
+  const growthNext = document.getElementById('growth-bar-next');
+  const growthFill = document.getElementById('growth-bar-fill');
+  const growthBtn = document.getElementById('btn-growth-expand');
+  if (growthLabel) growthLabel.textContent = `Bistro Growth • ${growth.percent}%`;
+  if (growthNext) growthNext.textContent = growth.nextStepText;
+  if (growthFill) growthFill.style.width = `${growth.percent}%`;
+  if (growthBtn) {
+    growthBtn.textContent = growth.isReadyToExpand && engine.canPrestige() ? 'Season ✨' : 'Expand';
+    growthBtn.classList.toggle('ready', growth.isReadyToExpand || hasAffordableUpgrade());
   }
 
   // Action bar: Menu Synergy chip state
@@ -974,14 +1318,16 @@ function updateHud() {
   menuBtn.classList.toggle('has-synergy', syn.activeSynergies.length > 0);
   menuTag.textContent = syn.activeSynergies.length > 0 ? `Menu +${syn.activeSynergies.length}` : 'Menu';
 
-  // Notification badges (Mobile + Desktop)
+  // Notification badges (Mobile + Desktop + Floating Rails)
   const ripe = engine.getReadyCropCount();
   syncBadge('meadow-ripe-dot', ripe);
   syncBadge('desk-meadow-ripe-dot', ripe);
+  syncBadge('rail-meadow-dot', engine.activeScene === 'bistro' ? ripe : 0);
 
   const canUpg = hasAffordableUpgrade();
   syncBadge('upgrade-dot', canUpg);
   syncBadge('desk-upgrade-dot', canUpg);
+  syncBadge('rail-upgrade-dot', canUpg);
 
   const readyCrates = engine.crateOrders.filter((c) => engine.canFulfillCrate(c.id)).length;
   const readyQuests = engine.getClaimableQuestCount();
@@ -990,12 +1336,24 @@ function updateHud() {
   syncBadge('quests-dot', totalTasksReady);
   syncBadge('desk-quests-dot', totalTasksReady);
   syncBadge('truck-ready-badge', readyCrates);
+  syncBadge('rail-quests-dot', readyQuests);
+  syncBadge('rail-crates-dot', readyCrates);
 
   const albumClaims = engine.getClaimableAlbumCount() + (engine.canPrestige() ? 1 : 0);
   syncBadge('album-dot', albumClaims);
   syncBadge('desk-album-dot', albumClaims);
+  syncBadge('rail-album-dot', albumClaims);
 
   renderPantryStrip();
+
+  // Keep open Station Upgrade Popover button affordability synced live!
+  if (activeStationPopoverId) {
+    const stats = engine.getStationStats(activeStationPopoverId);
+    const upgBtn = document.getElementById('btn-station-pop-upgrade');
+    if (stats && upgBtn) {
+      upgBtn.disabled = stats.isMax || !stats.canAfford;
+    }
+  }
 }
 
 // --- Mini Portrait Canvas Helpers for Sticker Album ---
@@ -1098,40 +1456,56 @@ function renderSheet() {
     );
 
     if (upgradeSubTab === 'stations') {
-      addSection('Cooking Stations & Recipes');
+      addSection('Cooking & Drink Stations (5 Total)');
       for (const st of engine.stations) {
-        const def = STATIONS.find((s) => s.id === st.id);
-        const cost = engine.getStationUpgradeCost(st.id);
+        const stats = engine.getStationStats(st.id);
+        const def = stats.def;
+        const cost = stats.upgradeCost;
         const recNames = def.recipes.map((r) => RECIPES[r].name).join(' & ');
+        const msTxt = stats.milestone.nextMilestone
+          ? `Next milestone Lv.${stats.milestone.nextMilestone.level} (x${stats.milestone.nextMilestone.mult})`
+          : `Max Milestone x${stats.milestone.activeMult}`;
         addRow({
           title: st.unlocked ? `${def.name} (Lv.${st.level})` : `🔒 Unlock ${def.name}`,
-          sub: st.unlocked ? `Faster cooking & +35% value • ${recNames}` : `Adds ${recNames}`,
-          btnText: `🐾 ${formatNumber(cost)}`,
-          disabled: engine.coins < cost,
-          progressPct: st.unlocked ? Math.min(100, st.level * 12) : 0,
+          sub: st.unlocked ? `🪙 ${formatNumber(stats.revenuePerServing)}/dish • ${msTxt} • ${recNames}` : `Adds ${recNames}`,
+          btnText: stats.isMax ? 'MAX ⭐' : `🐾 ${formatNumber(cost)}`,
+          disabled: stats.isMax || !stats.canAfford,
+          progressPct: st.unlocked ? Math.round(stats.milestone.progress * 100) : 0,
           onClick: () => engine.upgradeOrUnlockStation(st.id),
         });
       }
 
-      addSection('Expand Bistro & Sprout Meadow');
-      const bedCost = engine.getNextBedCost();
+      addSection('Expand Bistro, Terrace & Sprout Meadow');
+      const terraceCost = engine.getTerraceUnlockCost();
       addRow({
-        title: `🌱 Soil Beds (${engine.bedsUnlocked}/6)`,
-        sub: bedCost !== null ? 'Unlock 4 more organic garden plots!' : 'All cozy meadow beds unlocked!',
-        btnText: bedCost !== null ? `🐾 ${formatNumber(bedCost)}` : 'MAX ✨',
-        disabled: bedCost === null || engine.coins < bedCost,
-        progressPct: Math.round((engine.bedsUnlocked / 6) * 100),
-        onClick: () => engine.unlockNextBed(),
+        title: engine.terraceUnlocked ? '🌿 Outdoor Wooden Terrace (Open!)' : '🌿 Unlock Outdoor Wooden Terrace',
+        sub: engine.terraceUnlocked
+          ? '2 sunlit wooden outdoor tables (+6 seats) welcoming guests!'
+          : 'Expand outside the archway with 2 wooden terrace tables (+6 seats)!',
+        btnText: terraceCost !== null ? `🐾 ${formatNumber(terraceCost)}` : 'OPEN ✨',
+        disabled: terraceCost === null || engine.coins < terraceCost,
+        progressPct: engine.terraceUnlocked ? 100 : 0,
+        onClick: () => engine.unlockTerrace(),
       });
 
       const tableCost = engine.getNextTableCost();
       addRow({
-        title: `🪑 Dining Tables (${engine.tablesUnlocked}/6)`,
-        sub: tableCost !== null ? 'Welcome 2 more adorable cat guests at once!' : 'Full bustling cat cafe!',
+        title: `🪑 Indoor Dining Tables (${engine.tablesUnlocked}/6)`,
+        sub: tableCost !== null ? 'Add another gingham table for more cat guests!' : 'All indoor dining tables placed!',
         btnText: tableCost !== null ? `🐾 ${formatNumber(tableCost)}` : 'MAX ✨',
         disabled: tableCost === null || engine.coins < tableCost,
         progressPct: Math.round((engine.tablesUnlocked / 6) * 100),
         onClick: () => engine.unlockNextTable(),
+      });
+
+      const bedCost = engine.getNextBedCost();
+      addRow({
+        title: `🌱 Meadow Soil Beds (${engine.bedsUnlocked}/9)`,
+        sub: bedCost !== null ? 'Unlock 4 more organic garden plots in Sprout Meadow!' : 'All 9 cozy meadow beds (36 plots) unlocked!',
+        btnText: bedCost !== null ? `🐾 ${formatNumber(bedCost)}` : 'MAX ✨',
+        disabled: bedCost === null || engine.coins < bedCost,
+        progressPct: Math.round((engine.bedsUnlocked / 9) * 100),
+        onClick: () => engine.unlockNextBed(),
       });
     } else if (upgradeSubTab === 'helpers') {
       addSection('Tip Jar, Waiters & Sprout Buddies');
@@ -1702,6 +2076,15 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+// Save immediately when tab becomes hidden and reset frame delta on resume
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    saveGame();
+  } else {
+    lastTs = performance.now();
+  }
+});
+
 displayedCoins = engine.coins;
 lastKnownCoins = engine.coins;
 lastKnownGems = engine.gems;
@@ -1709,6 +2092,7 @@ lastKnownAcorns = engine.acorns;
 
 syncAmbianceButton();
 renderSeedRow();
+renderer.focusOnScene('bistro');
 updateHud();
 if (isDesktopLayout()) {
   openSheet = desktopSheet;
@@ -1730,6 +2114,8 @@ window.__whiskerSprout = {
   switchScene,
   openDrawer,
   closeDrawer,
+  openStationPopover,
+  closeStationPopover,
   openWokModal,
   closeWokModal,
   showWelcomeBackModal,

@@ -95,6 +95,93 @@
             <!-- Subtle Season & Scene Watermark Pill (Mobile only) -->
             <div class="mobile-scene-tag" id="scene-badge">🍽️ Whisker Bistro</div>
 
+            <!-- Reference-Inspired Collapsible Left Utility Rail (Zero IAP/Ads) -->
+            <div class="hud-rail hud-rail-left" id="hud-rail-left" aria-label="Quick Utility Shortcuts">
+              <div class="hud-rail-items" id="hud-rail-left-items">
+                <button type="button" class="rail-tile" id="rail-btn-shop" title="Bistro Upgrades &amp; Shop">
+                  <span class="rail-emoji" aria-hidden="true">🏪</span>
+                  <span class="rail-sub">Shop</span>
+                  <span class="rail-dot hidden" id="rail-upgrade-dot">!</span>
+                </button>
+                <button type="button" class="rail-tile" id="rail-btn-quests" title="Cozy Quests">
+                  <span class="rail-emoji" aria-hidden="true">🎁</span>
+                  <span class="rail-sub">Quests</span>
+                  <span class="rail-dot hidden" id="rail-quests-dot">1</span>
+                </button>
+                <button type="button" class="rail-tile" id="rail-btn-album" title="Cat Sticker Album &amp; Seasons">
+                  <span class="rail-emoji" aria-hidden="true">📖</span>
+                  <span class="rail-sub">Album</span>
+                  <span class="rail-dot hidden" id="rail-album-dot">!</span>
+                </button>
+                <button type="button" class="rail-tile" id="rail-btn-crates" title="Delivery Crates">
+                  <span class="rail-emoji" aria-hidden="true">📦</span>
+                  <span class="rail-sub">Crates</span>
+                  <span class="rail-dot hidden" id="rail-crates-dot">1</span>
+                </button>
+              </div>
+              <button type="button" class="rail-collapse-btn" id="btn-rail-toggle" aria-expanded="true" title="Collapse or expand shortcuts">▲</button>
+              <button type="button" class="rail-tile rail-boost-tile" id="rail-btn-boost" title="Happy Hour x2 Coin Boost">
+                <span class="rail-emoji" aria-hidden="true">⚡</span>
+                <span class="rail-sub" id="rail-boost-sub">x2</span>
+              </button>
+            </div>
+
+            <!-- Reference-Inspired Right Navigation & Activity Rail -->
+            <div class="hud-rail hud-rail-right" id="hud-rail-right" aria-label="Area and Activity Shortcuts">
+              <button type="button" class="rail-tile rail-farm-tile" id="rail-btn-farm" title="Visit Sprout Meadow Farm">
+                <span class="rail-emoji" id="rail-farm-icon" aria-hidden="true">🌱</span>
+                <span class="rail-sub" id="rail-farm-label">Farm</span>
+                <span class="rail-dot hidden" id="rail-meadow-dot">2</span>
+              </button>
+              <button type="button" class="rail-tile" id="rail-btn-wok" title="Chef's Wok Toss Mini-Game">
+                <span class="rail-emoji" aria-hidden="true">🍳</span>
+                <span class="rail-sub" id="rail-wok-sub">Wok</span>
+              </button>
+              <button type="button" class="rail-tile" id="rail-btn-menu" title="Today's Featured Menu Synergies">
+                <span class="rail-emoji" aria-hidden="true">📋</span>
+                <span class="rail-sub">Menu</span>
+              </button>
+              <button type="button" class="rail-tile" id="rail-btn-camera" title="Scroll between Outdoor Terrace and Dining Hall">
+                <span class="rail-emoji" id="rail-cam-icon" aria-hidden="true">🌿</span>
+                <span class="rail-sub" id="rail-cam-label">Terrace</span>
+              </button>
+            </div>
+
+            <!-- Cat Snack Bar-Style Station Upgrade Popover -->
+            <div class="station-popover hidden" id="station-popover" role="dialog" aria-modal="false" aria-label="Station Upgrade Details">
+              <div class="station-popover-header">
+                <div class="station-pop-portrait" id="station-pop-portrait"></div>
+                <div class="station-pop-titles">
+                  <div class="station-pop-name" id="station-pop-name">Juice Bar</div>
+                  <div class="station-pop-lv" id="station-pop-lv">Lv. 1 / 100</div>
+                </div>
+                <button type="button" class="sheet-close station-pop-close" id="btn-station-pop-close" aria-label="Close station panel">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+                </button>
+              </div>
+              <div class="station-pop-milestone">
+                <div class="station-pop-ms-row">
+                  <span id="station-pop-ms-label">Next Milestone: Lv.10</span>
+                  <span class="station-pop-ms-reward" id="station-pop-ms-reward">x1.5 • +2💎</span>
+                </div>
+                <div class="station-pop-ms-track">
+                  <div class="station-pop-ms-fill" id="station-pop-ms-fill" style="width: 10%"></div>
+                </div>
+              </div>
+              <div class="station-pop-stats">
+                <div class="station-stat-box">
+                  <span class="station-stat-lbl">Per Serving</span>
+                  <strong class="station-stat-val" id="station-pop-rev">🪙 24 → 32</strong>
+                </div>
+                <div class="station-stat-box">
+                  <span class="station-stat-lbl">Prep Time</span>
+                  <strong class="station-stat-val" id="station-pop-time">⏱️ 3.4s → 3.1s</strong>
+                </div>
+              </div>
+              <div class="station-pop-stock hidden" id="station-pop-stock"></div>
+              <button type="button" class="action-btn station-pop-btn" id="btn-station-pop-upgrade">Upgrade • 🪙 45</button>
+            </div>
+
             <!-- Toast Celebration Banner -->
             <div class="toast-banner hidden" id="toast-banner" role="status" aria-live="polite"></div>
 
@@ -102,28 +189,40 @@
             <div class="sparkle-layer" id="sparkle-layer" aria-hidden="true"></div>
           </section>
 
-          <!-- Morphing Contextual Dock (Bistro Actions ↔ Ultra-Slim Meadow Seed + Quick Actions) -->
+          <!-- Morphing Contextual Dock (Bistro Growth Bar + Quick Actions ↔ Meadow Seed + Tools) -->
           <div class="contextual-dock">
-            <!-- Bistro Quick Actions -->
-            <div class="action-bar" id="bistro-dock" role="toolbar" aria-label="Quick Bistro Actions">
-              <button type="button" class="action-chip boost-chip" id="btn-boost" aria-label="Happy Hour x2 Coin Boost">
-                <svg class="chip-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.3L19 10l-5.1 1.7L12 17l-1.9-5.3L5 10l5.1-1.7z"/></svg>
-                <span id="boost-label">x2</span>
-                <span class="chip-sub" id="boost-sub">55%</span>
-              </button>
-              <button type="button" class="action-chip wok-chip" id="btn-wok" aria-label="Play Chef's Wok Toss Mini-Game">
-                <svg class="chip-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13a8 8 0 0 0 16 0H4z"/><path d="M19 13l3-2"/><path d="M9 8c0-1.5 1-2.5 1-4"/><path d="M14 8c0-1.5 1-2.5 1-4"/></svg>
-                <span id="wok-tag">Wok!</span>
-              </button>
-              <button type="button" class="action-chip menu-chip" id="btn-menu-quick" aria-label="Open Today's Featured Menu Synergies">
-                <svg class="chip-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4z"/><path d="M8 9h8"/><path d="M8 13h5"/></svg>
-                <span id="menu-tag">Menu</span>
-              </button>
-              <button type="button" class="action-chip truck-chip" id="btn-truck" aria-label="Open Delivery Truck Orders">
-                <svg class="chip-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="12" height="9" rx="1.5"/><path d="M14 10h4l3 3v3h-7z"/><circle cx="7" cy="17.5" r="2"/><circle cx="17.5" cy="17.5" r="2"/></svg>
-                <span>Crates</span>
-                <span class="chip-badge hidden" id="truck-ready-badge">1</span>
-              </button>
+            <!-- Bistro Growth Progress Bar + Quick Actions -->
+            <div class="bistro-dock-wrap" id="bistro-dock">
+              <div class="bistro-growth-bar" id="bistro-growth-bar" title="Unlock stations, tables, Outdoor Terrace &amp; milestones">
+                <div class="growth-bar-info">
+                  <span class="growth-bar-title" id="growth-bar-label">Bistro Growth • 18%</span>
+                  <span class="growth-bar-next" id="growth-bar-next">Next: Unlock Toast Bar</span>
+                </div>
+                <div class="growth-bar-track">
+                  <div class="growth-bar-fill" id="growth-bar-fill" style="width: 18%"></div>
+                </div>
+                <button type="button" class="growth-expand-btn" id="btn-growth-expand">Expand</button>
+              </div>
+              <div class="action-bar" role="toolbar" aria-label="Quick Bistro Actions">
+                <button type="button" class="action-chip boost-chip" id="btn-boost" aria-label="Happy Hour x2 Coin Boost">
+                  <svg class="chip-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.3L19 10l-5.1 1.7L12 17l-1.9-5.3L5 10l5.1-1.7z"/></svg>
+                  <span id="boost-label">x2</span>
+                  <span class="chip-sub" id="boost-sub">55%</span>
+                </button>
+                <button type="button" class="action-chip wok-chip" id="btn-wok" aria-label="Play Chef's Wok Toss Mini-Game">
+                  <svg class="chip-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13a8 8 0 0 0 16 0H4z"/><path d="M19 13l3-2"/><path d="M9 8c0-1.5 1-2.5 1-4"/><path d="M14 8c0-1.5 1-2.5 1-4"/></svg>
+                  <span id="wok-tag">Wok!</span>
+                </button>
+                <button type="button" class="action-chip menu-chip" id="btn-menu-quick" aria-label="Open Today's Featured Menu Synergies">
+                  <svg class="chip-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4z"/><path d="M8 9h8"/><path d="M8 13h5"/></svg>
+                  <span id="menu-tag">Menu</span>
+                </button>
+                <button type="button" class="action-chip truck-chip" id="btn-truck" aria-label="Open Delivery Truck Orders">
+                  <svg class="chip-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="12" height="9" rx="1.5"/><path d="M14 10h4l3 3v3h-7z"/><circle cx="7" cy="17.5" r="2"/><circle cx="17.5" cy="17.5" r="2"/></svg>
+                  <span>Crates</span>
+                  <span class="chip-badge hidden" id="truck-ready-badge">1</span>
+                </button>
+              </div>
             </div>
 
             <!-- Meadow Single Ultra-Slim Row (Active Seed Switcher + 3 Icon-First Quick Actions) -->

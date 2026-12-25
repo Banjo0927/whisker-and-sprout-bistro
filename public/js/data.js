@@ -1,4 +1,27 @@
-// Cozy Farm-to-Bistro Game Data & Constants (v2 — Deep Cozy Edition)
+// Cozy Farm-to-Bistro Game Data & Constants (v4 — Cozy Cat Bistro & Meadow Edition)
+
+export const PALETTE = {
+  cream: '#FFF3DF',
+  pastelPink: '#F5C4C8',
+  peach: '#F3B39D',
+  mint: '#A9D4B1',
+  grass: '#D6E4A4',
+  warmWood: '#C38D70',
+  outline: '#79534D',
+  gold: '#F4C65D',
+};
+
+export const STATION_MAX_LEVEL = 100;
+
+export const STATION_MILESTONES = [
+  { level: 10, mult: 1.5, gemReward: 2, label: 'Cozy Star' },
+  { level: 25, mult: 2.0, gemReward: 3, label: 'Local Favorite' },
+  { level: 50, mult: 2.5, gemReward: 5, label: 'Signature Craft' },
+  { level: 75, mult: 3.2, gemReward: 8, label: 'Master Kitchen' },
+  { level: 100, mult: 4.5, gemReward: 12, label: 'Golden Legend' },
+];
+
+export const TERRACE_UNLOCK_COST = 420;
 
 export const CROPS = {
   carrot: {
@@ -93,7 +116,8 @@ export const STATIONS = [
     unlockedByDefault: true,
     recipes: ['carrot_juice', 'tomato_salad'],
     slot: 0,
-    color: '#FFBF69',
+    color: '#F4C65D',
+    capacity: 1,
   },
   {
     id: 'sandwich',
@@ -104,7 +128,8 @@ export const STATIONS = [
     unlockedByDefault: false,
     recipes: ['garden_bagel', 'sprout_sandwich'],
     slot: 1,
-    color: '#9ED682',
+    color: '#A9D4B1',
+    capacity: 1,
   },
   {
     id: 'skillet',
@@ -115,7 +140,8 @@ export const STATIONS = [
     unlockedByDefault: false,
     recipes: ['tomato_pasta', 'potato_soup'],
     slot: 2,
-    color: '#F38B7A',
+    color: '#F3B39D',
+    capacity: 1,
   },
   {
     id: 'hearth',
@@ -126,7 +152,21 @@ export const STATIONS = [
     unlockedByDefault: false,
     recipes: ['berry_cake', 'shroom_burger'],
     slot: 3,
-    color: '#F497B6',
+    color: '#F5C4C8',
+    capacity: 1,
+  },
+  {
+    id: 'drink_bar',
+    name: 'Milkshake & Coffee Bar',
+    shortName: 'Shake Bar',
+    unlockCost: 150,
+    baseUpgradeCost: 145,
+    unlockedByDefault: false,
+    recipes: ['berry_milkshake', 'catpuccino'],
+    slot: 4,
+    color: '#F5C4C8',
+    capacity: 2,
+    isDrinkDispenser: true,
   },
 ];
 
@@ -182,6 +222,32 @@ export const RECIPES = {
     cookTime: 5.0,
     xp: 28,
     unlockLevel: 2,
+  },
+  berry_milkshake: {
+    id: 'berry_milkshake',
+    name: 'Creamy Cherry Shake',
+    emoji: '🥤',
+    desc: 'Whipped oat-cream milkshake crowned with a sweet ruby cherry.',
+    stationId: 'drink_bar',
+    cropId: 'wheat',
+    tags: ['sweet', 'fresh'],
+    basePrice: 68,
+    cookTime: 3.3,
+    xp: 24,
+    unlockLevel: 1,
+  },
+  catpuccino: {
+    id: 'catpuccino',
+    name: 'Velvet Catpuccino',
+    emoji: '☕',
+    desc: 'Foamy roasted berry-cream latte with adorable kitty foam art.',
+    stationId: 'drink_bar',
+    cropId: 'berry',
+    tags: ['sweet', 'cozy'],
+    basePrice: 185,
+    cookTime: 4.1,
+    xp: 54,
+    unlockLevel: 3,
   },
   tomato_pasta: {
     id: 'tomato_pasta',
@@ -241,9 +307,11 @@ export const RECIPE_ORDER = [
   'carrot_juice',
   'tomato_salad',
   'garden_bagel',
+  'berry_milkshake',
   'sprout_sandwich',
   'tomato_pasta',
   'potato_soup',
+  'catpuccino',
   'berry_cake',
   'shroom_burger',
 ];
@@ -444,6 +512,40 @@ export const CAT_BREEDS = [
     cheek: '#FF85A9',
   },
   {
+    id: 'gray_striped',
+    name: 'Pebble',
+    title: 'Milkshake Fanatic',
+    bio: 'Always first through the wooden archway whenever cold shakes are swirling.',
+    postcardTitle: 'Striped Coaster Sketch',
+    postcardNote: '"Two cherry shakes and a cozy chair by the archway — pure purrfection! — Pebble"',
+    favRecipe: 'berry_milkshake',
+    milestoneVisits: 3,
+    gemReward: 3,
+    body: '#B7C0C8',
+    ear: '#8D98A3',
+    patch: '#84909B',
+    belly: '#F4F6F8',
+    cheek: '#F5B5BC',
+    striped: true,
+  },
+  {
+    id: 'brown_tabby',
+    name: 'Chestnut',
+    title: 'Terrace Regular',
+    bio: 'Loves sipping warm catpuccinos on the sunlit wooden terrace.',
+    postcardTitle: 'Pressed Leaf Postcard',
+    postcardNote: '"The wooden terrace breeze and foam art here beat every café in town! — Chestnut"',
+    favRecipe: 'catpuccino',
+    milestoneVisits: 4,
+    gemReward: 4,
+    body: '#B98C6D',
+    ear: '#8E6449',
+    patch: '#8A5E42',
+    belly: '#F5E4D3',
+    cheek: '#F2A9A0',
+    striped: true,
+  },
+  {
     id: 'chef_truffle',
     name: 'Sir Truffle',
     title: 'VIP Gourmet Critic',
@@ -490,7 +592,7 @@ export const HATS = [
   { id: 'crown', name: 'Golden Whisker Crown', costGems: 48, bonusText: '+45% Coins & +15% Growth!', coinBonus: 0.45, growthBonus: 0.15, emoji: '👑' },
 ];
 
-export const BED_UNLOCK_COSTS = [0, 0, 75, 180, 360, 680];
+export const BED_UNLOCK_COSTS = [0, 0, 75, 180, 360, 680, 1200, 2100, 3600];
 
 export const TABLE_UNLOCK_COSTS = [0, 0, 110, 260, 520, 920];
 
@@ -726,6 +828,35 @@ export const QUEST_TEMPLATES = [
   },
 ];
 
+export function getStationMilestoneInfo(level = 1) {
+  const lv = Math.max(1, Math.floor(Number(level) || 1));
+  let activeMult = 1;
+  let prevTarget = 1;
+  let nextMilestone = null;
+  let achievedCount = 0;
+  for (const m of STATION_MILESTONES) {
+    if (lv >= m.level) {
+      activeMult = m.mult;
+      prevTarget = m.level;
+      achievedCount += 1;
+    } else if (!nextMilestone) {
+      nextMilestone = m;
+    }
+  }
+  const progress = nextMilestone
+    ? Math.max(0, Math.min(1, (lv - prevTarget) / Math.max(1, nextMilestone.level - prevTarget)))
+    : 1;
+  return {
+    level: lv,
+    activeMult,
+    achievedCount,
+    prevTarget,
+    nextMilestone,
+    progress,
+    isMax: lv >= STATION_MAX_LEVEL,
+  };
+}
+
 export function getRecipeMasteryStars(servedCount = 0) {
   let stars = 0;
   for (const t of RECIPE_MASTERY_THRESHOLDS) {
@@ -739,12 +870,22 @@ export function xpForLevel(level) {
 }
 
 export function formatNumber(n) {
-  const value = Math.floor(Number(n) || 0);
+  const raw = Number(n);
+  if (!Number.isFinite(raw) || raw <= 0) return '0';
+  const value = Math.floor(raw);
   if (value < 1000) return String(value);
   if (value < 1_000_000) {
     const k = value / 1000;
     return `${k >= 100 ? k.toFixed(0) : k >= 10 ? k.toFixed(1) : k.toFixed(2)}k`;
   }
-  const m = value / 1_000_000;
-  return `${m >= 100 ? m.toFixed(0) : m >= 10 ? m.toFixed(1) : m.toFixed(2)}M`;
+  if (value < 1_000_000_000) {
+    const m = value / 1_000_000;
+    return `${m >= 100 ? m.toFixed(0) : m >= 10 ? m.toFixed(1) : m.toFixed(2)}M`;
+  }
+  if (value < 1_000_000_000_000) {
+    const b = value / 1_000_000_000;
+    return `${b >= 100 ? b.toFixed(0) : b >= 10 ? b.toFixed(1) : b.toFixed(2)}B`;
+  }
+  const t = value / 1_000_000_000_000;
+  return `${t >= 100 ? t.toFixed(0) : t >= 10 ? t.toFixed(1) : t.toFixed(2)}T`;
 }
