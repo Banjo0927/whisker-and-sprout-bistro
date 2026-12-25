@@ -22,12 +22,17 @@ import { CozyAudio } from './audio.js';
 import { drawCat, drawDishIcon } from './sprites.js';
 
 const SAVE_KEY = 'whisker_sprout_save_v1';
+const DESKTOP_MQ = window.matchMedia('(min-width: 880px)');
+const REDUCED_MOTION_MQ = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 const audio = new CozyAudio();
 let openSheet = null; // null | 'upgrades' | 'quests' | 'album' | 'guide'
+let desktopSheet = 'upgrades'; // Persistent right-hand Command Deck tab on desktop
 let upgradeSubTab = 'stations'; // 'stations' | 'helpers' | 'decor'
-let questSubTab = 'quests'; // 'quests' | 'crates' | 'wok' | 'menu'
+let questSubTab = 'quests'; // 'quests' | 'crates' | 'menu'
 let albumSubTab = 'cats'; // 'cats' | 'recipes' | 'hats' | 'seasons'
+let selectedPostcardCatId = null;
+let wokModalOpen = false;
 let toastTimer = null;
 let lastPantryKey = '';
 let lastGoalKey = '';
@@ -39,12 +44,37 @@ let lastKnownCoins = 65;
 let lastKnownGems = 12;
 let lastKnownAcorns = 0;
 
+function isDesktopLayout() {
+  return DESKTOP_MQ.matches;
+}
+
+function getEffectiveSheet() {
+  return openSheet || (isDesktopLayout() ? desktopSheet : null);
+}
+
 function triggerPillPop(elId) {
   const el = document.getElementById(elId);
   if (!el) return;
   el.classList.remove('pill-pop');
   void el.offsetWidth;
   el.classList.add('pill-pop');
+}
+
+function burstSparkles() {
+  if (REDUCED_MOTION_MQ.matches) return;
+  const layer = document.getElementById('sparkle-layer');
+  if (!layer) return;
+  const glyphs = ['✨', '⭐', '🐾', '💛'];
+  for (let i = 0; i < 6; i++) {
+    const dot = document.createElement('span');
+    dot.className = 'sparkle-dot';
+    dot.textContent = glyphs[i % glyphs.length];
+    dot.style.left = `${30 + Math.random() * 40}%`;
+    dot.style.top = `${42 + Math.random() * 20}%`;
+    dot.style.setProperty('--dx', `${Math.round((Math.random() - 0.5) * 90)}px`);
+    layer.appendChild(dot);
+    setTimeout(() => dot.remove(), 900);
+  }
 }
 
 // Wok Toss Mini-Game interactive state
@@ -54,6 +84,7 @@ const wokMini = {
   speed: 1.05,
   round: 0, // 0..3
   hits: 0,
+  roundHits: [],
   lastResult: null,
 };
 
@@ -139,10 +170,12 @@ const engine = new GameEngine({
         break;
       case 'vipCravingFulfilled':
         audio.playGolden();
+        burstSparkles();
         showToast(`👑 VIP Craving Bonus! +${formatNumber(evt.bonusCoins)} 🐾 & +${evt.gems} 💎!`);
         break;
       case 'recipeMasteryUp':
         audio.playQuest();
+        burstSparkles();
         showToast(`🍲 ${RECIPES[evt.recipeId].name} reached ${evt.stars}★ Mastery!`);
         break;
       case 'catPurr':
@@ -159,6 +192,7 @@ const engine = new GameEngine({
         break;
       case 'balloonPopped':
         audio.playPop();
+        burstSparkles();
         showToast(`🎈 Gift Balloon! +${evt.coinReward} 🐾 +${evt.gemReward} 💎 +2 ${CROPS[evt.bonusCrop].emoji}`);
         break;
       case 'weatherMagic':
@@ -167,6 +201,7 @@ const engine = new GameEngine({
         break;
       case 'happyHourStart':
         audio.playLevelUp();
+        burstSparkles();
         showToast('✨ Happy Hour Active! x2 Coins!');
         break;
       case 'questReady':
@@ -175,23 +210,27 @@ const engine = new GameEngine({
         break;
       case 'questClaimed':
         audio.playQuest();
+        burstSparkles();
         showToast(`🎁 Quest Reward! +${formatNumber(evt.rewardCoins)} 🐾 +${evt.rewardGems} 💎`);
         saveGame();
-        if (openSheet) renderSheet();
+        if (getEffectiveSheet()) renderSheet();
         break;
       case 'albumClaimed':
         audio.playQuest();
+        burstSparkles();
         showToast(`📖 Sticker Reward Claimed! +${evt.gems} 💎`);
         saveGame();
-        if (openSheet) renderSheet();
+        if (getEffectiveSheet()) renderSheet();
         break;
       case 'wokCompleted':
         audio.playLevelUp();
+        burstSparkles();
         showToast(`🍳 Wok Feast (${evt.hits}/3 Perfect)! +${formatNumber(evt.rewardCoins)} 🐾 +${evt.rewardGems} 💎`);
         saveGame();
         break;
       case 'levelUp':
         audio.playLevelUp();
+        burstSparkles();
         if (evt.gemsReward > 0) {
           showToast(`⭐ Bistro Level ${evt.level}! +${evt.gemsReward} 💎`);
         } else {
@@ -199,31 +238,33 @@ const engine = new GameEngine({
         }
         renderSeedRow();
         saveGame();
-        if (openSheet) renderSheet();
+        if (getEffectiveSheet()) renderSheet();
         break;
       case 'decorUnlocked':
         audio.playLevelUp();
+        burstSparkles();
         showToast(`${evt.item.emoji} Placed ${evt.item.name}! (${evt.item.bonusText})`);
         saveGame();
-        if (openSheet) renderSheet();
+        if (getEffectiveSheet()) renderSheet();
         break;
       case 'menuUpdated':
         audio.playTab();
         saveGame();
-        if (openSheet) renderSheet();
+        if (getEffectiveSheet()) renderSheet();
         break;
       case 'seasonalPrestige':
         audio.playLevelUp();
+        burstSparkles();
         showToast(`${evt.season.icon} Welcome to ${evt.season.name}! +${evt.earnedAcorns} 🌰 Golden Acorns!`, 3600);
         renderSeedRow();
         saveGame();
-        if (openSheet) renderSheet();
+        if (getEffectiveSheet()) renderSheet();
         break;
       case 'prestigePerkBought':
         audio.playUpgrade();
         showToast('🌰 Permanent Golden Acorn Perk Upgraded!');
         saveGame();
-        if (openSheet) renderSheet();
+        if (getEffectiveSheet()) renderSheet();
         break;
       case 'stationUnlocked':
       case 'stationUpgraded':
@@ -236,10 +277,11 @@ const engine = new GameEngine({
       case 'crateSwapped':
         audio.playUpgrade();
         if (evt.type === 'crateFulfilled') {
+          burstSparkles();
           showToast(`🚚 Crate Sent! +${formatNumber(evt.rewardCoins)} 🐾 +${evt.rewardGems} 💎`);
         }
         saveGame();
-        if (openSheet) renderSheet();
+        if (getEffectiveSheet()) renderSheet();
         break;
       default:
         break;
@@ -273,6 +315,58 @@ document.addEventListener('visibilitychange', () => {
 const canvas = document.getElementById('game-canvas');
 const renderer = new GameRenderer(canvas, engine);
 window.addEventListener('resize', () => renderer.resize());
+
+// Observe canvas container size changes (desktop/mobile layout transitions)
+const canvasWrap = document.querySelector('.canvas-wrap');
+if (typeof ResizeObserver !== 'undefined' && canvasWrap) {
+  const ro = new ResizeObserver(() => renderer.resize());
+  ro.observe(canvasWrap);
+}
+
+// --- Popover Helpers (Mobile Pantry & Meadow Seed Picker) ---
+function closePopovers() {
+  const seedPop = document.getElementById('seed-popover');
+  const seedBtn = document.getElementById('btn-seed-switcher');
+  if (seedPop) seedPop.classList.add('hidden');
+  if (seedBtn) seedBtn.setAttribute('aria-expanded', 'false');
+
+  const pantryPop = document.getElementById('pantry-popover');
+  const pantryBtn = document.getElementById('btn-pantry-toggle');
+  if (pantryPop) pantryPop.classList.add('hidden');
+  if (pantryBtn) pantryBtn.setAttribute('aria-expanded', 'false');
+}
+
+document.addEventListener('pointerdown', (e) => {
+  const target = e.target;
+  if (!target.closest?.('.seed-picker-wrap')) {
+    document.getElementById('seed-popover')?.classList.add('hidden');
+    document.getElementById('btn-seed-switcher')?.setAttribute('aria-expanded', 'false');
+  }
+  if (!target.closest?.('.mobile-pantry-wrap')) {
+    document.getElementById('pantry-popover')?.classList.add('hidden');
+    document.getElementById('btn-pantry-toggle')?.setAttribute('aria-expanded', 'false');
+  }
+});
+
+document.getElementById('btn-pantry-toggle')?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const pop = document.getElementById('pantry-popover');
+  const willOpen = pop.classList.contains('hidden');
+  closePopovers();
+  pop.classList.toggle('hidden', !willOpen);
+  e.currentTarget.setAttribute('aria-expanded', String(willOpen));
+  audio.playTab();
+});
+
+document.getElementById('btn-seed-switcher')?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const pop = document.getElementById('seed-popover');
+  const willOpen = pop.classList.contains('hidden');
+  closePopovers();
+  pop.classList.toggle('hidden', !willOpen);
+  e.currentTarget.setAttribute('aria-expanded', String(willOpen));
+  audio.playTab();
+});
 
 // --- Pointer & Intent-Locked Swipe Gardening Controls ---
 let isDragging = false;
@@ -351,6 +445,7 @@ function handleWorldInteraction(clientX, clientY, isDragMove = false) {
 }
 
 canvas.addEventListener('pointerdown', (e) => {
+  closePopovers();
   isDragging = true;
   dragPlotIntent = 'auto';
   touchedPlotsThisDrag.clear();
@@ -373,30 +468,51 @@ const endDrag = () => {
 canvas.addEventListener('pointerup', endDrag);
 canvas.addEventListener('pointercancel', endDrag);
 
-// --- 1-Tap Scene Switching & Elevated Drawer Navigation ---
+// --- Adaptive Navigation, Scene Switching & Persistent Desktop Command Deck ---
 function syncActiveNavHighlight() {
-  const activeTab = openSheet || engine.activeScene;
+  const activeMobileTab = openSheet || engine.activeScene;
   for (const id of ['bistro', 'meadow', 'upgrades', 'quests', 'album']) {
     const btn = document.getElementById(`nav-${id}`);
-    if (btn) btn.classList.toggle('active', activeTab === id);
+    if (btn) btn.classList.toggle('active', activeMobileTab === id);
+  }
+
+  // Desktop header scene switcher
+  document.getElementById('desk-nav-bistro')?.classList.toggle('active', engine.activeScene === 'bistro');
+  document.getElementById('desk-nav-meadow')?.classList.toggle('active', engine.activeScene === 'meadow');
+
+  // Desktop Command Deck tabs
+  const activeDeck = getEffectiveSheet() || desktopSheet;
+  for (const id of ['upgrades', 'quests', 'album', 'guide']) {
+    document.getElementById(`deck-tab-${id}`)?.classList.toggle('active', activeDeck === id);
   }
 }
 
 function syncSceneBadge() {
   const season = engine.getCurrentSeason();
-  document.getElementById('scene-badge').textContent =
-    engine.activeScene === 'bistro'
-      ? `${season.icon} Whisker Bistro`
-      : `${season.icon} Sprout Meadow`;
+  const badge = document.getElementById('scene-badge');
+  if (badge) {
+    badge.textContent =
+      engine.activeScene === 'bistro'
+        ? `${season.icon} Whisker Bistro`
+        : `${season.icon} Sprout Meadow`;
+  }
+  const bistroLbl = document.getElementById('scene-badge-bistro');
+  const meadowLbl = document.getElementById('scene-badge-meadow');
+  if (bistroLbl) bistroLbl.textContent = `${season.icon} Whisker Bistro`;
+  if (meadowLbl) meadowLbl.textContent = `${season.icon} Sprout Meadow`;
 }
 
 function switchScene(scene) {
   audio.startBgmIfAllowed();
   engine.activeScene = scene;
-  closeDrawer();
+  closePopovers();
+  if (!isDesktopLayout()) {
+    closeDrawer();
+  }
   audio.playTab();
   syncSceneBadge();
-  document.getElementById('meadow-dock').classList.toggle('hidden', scene !== 'meadow');
+  document.getElementById('bistro-dock')?.classList.toggle('hidden', scene !== 'bistro');
+  document.getElementById('meadow-dock')?.classList.toggle('hidden', scene !== 'meadow');
   syncActiveNavHighlight();
   renderer.resize();
   renderSeedRow();
@@ -405,55 +521,209 @@ function switchScene(scene) {
 
 function openDrawer(sheetName, subTab = null) {
   audio.startBgmIfAllowed();
+  closePopovers();
+
+  // Route Wok requests directly to the dedicated centered Wok Toss Modal
+  if (sheetName === 'quests' && subTab === 'wok') {
+    openWokModal();
+    return;
+  }
+
+  if (isDesktopLayout()) {
+    desktopSheet = sheetName;
+    openSheet = sheetName;
+    if (sheetName === 'upgrades' && subTab) upgradeSubTab = subTab;
+    if (sheetName === 'quests' && subTab) questSubTab = subTab;
+    if (sheetName === 'album' && subTab) albumSubTab = subTab;
+    pendingResetConfirm = false;
+    clearTimeout(resetConfirmTimer);
+    audio.playTab();
+    syncActiveNavHighlight();
+    renderSheet();
+    return;
+  }
+
   if (openSheet === sheetName && subTab === null) {
     closeDrawer();
     audio.playTab();
     return;
   }
   openSheet = sheetName;
+  desktopSheet = sheetName;
   if (sheetName === 'upgrades' && subTab) upgradeSubTab = subTab;
   if (sheetName === 'quests' && subTab) questSubTab = subTab;
   if (sheetName === 'album' && subTab) albumSubTab = subTab;
   pendingResetConfirm = false;
   clearTimeout(resetConfirmTimer);
   audio.playTab();
-  document.getElementById('sheet-backdrop').classList.remove('hidden');
-  document.getElementById('drawer-sheet').classList.remove('hidden');
+  document.getElementById('sheet-backdrop')?.classList.remove('hidden');
+  document.getElementById('drawer-sheet')?.classList.remove('hidden');
   syncActiveNavHighlight();
   renderSheet();
 }
 
 function closeDrawer() {
-  openSheet = null;
   pendingResetConfirm = false;
   clearTimeout(resetConfirmTimer);
-  document.getElementById('sheet-backdrop').classList.add('hidden');
-  document.getElementById('drawer-sheet').classList.add('hidden');
+  if (isDesktopLayout()) {
+    // Keep desktop Command Deck open cleanly
+    openSheet = desktopSheet;
+    document.getElementById('sheet-backdrop')?.classList.add('hidden');
+    syncActiveNavHighlight();
+    return;
+  }
+  openSheet = null;
+  document.getElementById('sheet-backdrop')?.classList.add('hidden');
+  document.getElementById('drawer-sheet')?.classList.add('hidden');
   syncActiveNavHighlight();
 }
 
-document.getElementById('nav-bistro').addEventListener('click', () => switchScene('bistro'));
-document.getElementById('nav-meadow').addEventListener('click', () => switchScene('meadow'));
-document.getElementById('nav-upgrades').addEventListener('click', () => openDrawer('upgrades'));
-document.getElementById('nav-quests').addEventListener('click', () => openDrawer('quests'));
-document.getElementById('nav-album').addEventListener('click', () => openDrawer('album'));
-document.getElementById('btn-truck').addEventListener('click', () => openDrawer('quests', 'crates'));
-document.getElementById('btn-wok').addEventListener('click', () => openDrawer('quests', 'wok'));
-document.getElementById('btn-menu-quick').addEventListener('click', () => openDrawer('quests', 'menu'));
-document.getElementById('btn-guide').addEventListener('click', () => openDrawer('guide'));
-document.getElementById('btn-sheet-close').addEventListener('click', closeDrawer);
-document.getElementById('sheet-backdrop').addEventListener('click', closeDrawer);
+// --- Dedicated Centered Wok Toss Mini-Game Modal ---
+function openWokModal() {
+  audio.startBgmIfAllowed();
+  closePopovers();
+  wokModalOpen = true;
+  audio.playTab();
+  document.getElementById('wok-modal')?.classList.remove('hidden');
+  renderWokModal();
+}
 
-document.getElementById('btn-welcome-collect').addEventListener('click', () => {
+function closeWokModal() {
+  wokModalOpen = false;
+  document.getElementById('wok-modal')?.classList.add('hidden');
+}
+
+function renderWokModal() {
+  const container = document.getElementById('wok-modal-body');
+  if (!container) return;
+  container.innerHTML = '';
+
+  const card = document.createElement('div');
+  card.className = 'wok-card';
+
+  if (engine.wokCooldown > 0) {
+    card.innerHTML = `
+      <div class="card-title">🍳 Chef's Sizzling Wok Resting</div>
+      <div class="card-sub" id="wok-cooldown-label">Ready again in ${Math.ceil(engine.wokCooldown)}s!${
+        wokMini.lastResult
+          ? ` Last Feast: ${wokMini.lastResult.hits}/3 Sweet-Spot Tosses (+${formatNumber(wokMini.lastResult.rewardCoins)} 🐾 +${wokMini.lastResult.rewardGems} 💎)`
+          : ''
+      }</div>
+    `;
+    const okBtn = document.createElement('button');
+    okBtn.type = 'button';
+    okBtn.className = 'action-btn ghost';
+    okBtn.textContent = 'Back to Bistro';
+    okBtn.addEventListener('click', closeWokModal);
+    card.appendChild(okBtn);
+    container.appendChild(card);
+    return;
+  }
+
+  const pipsHtml = [0, 1, 2]
+    .map((idx) => {
+      const done = idx < wokMini.round;
+      const hit = wokMini.roundHits[idx];
+      const active = idx === wokMini.round;
+      const cls = done ? (hit ? 'wok-pip hit' : 'wok-pip') : active ? 'wok-pip active' : 'wok-pip';
+      const label = done ? (hit ? '★' : '•') : String(idx + 1);
+      return `<span class="${cls}">${label}</span>`;
+    })
+    .join('');
+
+  card.innerHTML = `
+    <div class="wok-rounds-row">${pipsHtml}</div>
+    <div class="card-sub">Tap <strong>TOSS THE WOK!</strong> when the slider glides into the golden-sage sweet zone!</div>
+    <div class="wok-meter">
+      <div class="wok-sweet-zone"></div>
+      <div class="wok-cursor" id="wok-cursor" style="left: ${Math.round(wokMini.pos * 100)}%"></div>
+    </div>
+    <div class="card-sub" id="wok-score-sub">✨ Sweet-Spot Hits: <strong>${wokMini.hits}</strong> / 3</div>
+  `;
+
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'action-btn wok-toss-btn';
+  btn.id = 'btn-wok-action';
+  btn.textContent = `🔥 TOSS THE WOK! (${wokMini.round + 1}/3)`;
+  btn.addEventListener('click', () => {
+    const inSweetZone = wokMini.pos >= 0.31 && wokMini.pos <= 0.69;
+    if (inSweetZone) {
+      wokMini.hits += 1;
+      wokMini.roundHits.push(true);
+      audio.playGolden();
+    } else {
+      wokMini.roundHits.push(false);
+      audio.playSizzle();
+    }
+    wokMini.round += 1;
+    wokMini.speed = 1.05 + wokMini.round * 0.28;
+
+    if (wokMini.round >= 3) {
+      const res = engine.completeWokMiniGame(wokMini.hits);
+      wokMini.lastResult = res;
+      wokMini.round = 0;
+      wokMini.hits = 0;
+      wokMini.roundHits = [];
+      wokMini.speed = 1.05;
+    }
+    updateHud();
+    renderWokModal();
+  });
+  card.appendChild(btn);
+  container.appendChild(card);
+}
+
+// Wire Navigation & Modal Buttons
+document.getElementById('nav-bistro')?.addEventListener('click', () => switchScene('bistro'));
+document.getElementById('nav-meadow')?.addEventListener('click', () => switchScene('meadow'));
+document.getElementById('desk-nav-bistro')?.addEventListener('click', () => switchScene('bistro'));
+document.getElementById('desk-nav-meadow')?.addEventListener('click', () => switchScene('meadow'));
+
+document.getElementById('nav-upgrades')?.addEventListener('click', () => openDrawer('upgrades'));
+document.getElementById('nav-quests')?.addEventListener('click', () => openDrawer('quests'));
+document.getElementById('nav-album')?.addEventListener('click', () => openDrawer('album'));
+
+for (const id of ['upgrades', 'quests', 'album', 'guide']) {
+  document.getElementById(`deck-tab-${id}`)?.addEventListener('click', () => openDrawer(id));
+}
+
+document.getElementById('btn-truck')?.addEventListener('click', () => openDrawer('quests', 'crates'));
+document.getElementById('btn-wok')?.addEventListener('click', () => openWokModal());
+document.getElementById('btn-menu-quick')?.addEventListener('click', () => openDrawer('quests', 'menu'));
+document.getElementById('btn-guide')?.addEventListener('click', () => openDrawer('guide'));
+document.getElementById('btn-sheet-close')?.addEventListener('click', closeDrawer);
+document.getElementById('sheet-backdrop')?.addEventListener('click', closeDrawer);
+document.getElementById('btn-wok-close')?.addEventListener('click', closeWokModal);
+document.getElementById('wok-modal')?.addEventListener('click', (e) => {
+  if (e.target.id === 'wok-modal') closeWokModal();
+});
+
+DESKTOP_MQ.addEventListener?.('change', () => {
+  if (isDesktopLayout()) {
+    openSheet = openSheet || desktopSheet;
+    document.getElementById('sheet-backdrop')?.classList.add('hidden');
+    renderSheet();
+  } else {
+    openSheet = null;
+    document.getElementById('sheet-backdrop')?.classList.add('hidden');
+    document.getElementById('drawer-sheet')?.classList.add('hidden');
+  }
+  syncActiveNavHighlight();
+  renderer.resize();
+});
+
+document.getElementById('btn-welcome-collect')?.addEventListener('click', () => {
   audio.startBgmIfAllowed();
   audio.playCoins();
+  burstSparkles();
   engine.collectWelcomeBack();
-  document.getElementById('welcome-modal').classList.add('hidden');
+  document.getElementById('welcome-modal')?.classList.add('hidden');
   updateHud();
   saveGame();
 });
 
-document.getElementById('btn-next-goal').addEventListener('click', () => {
+document.getElementById('btn-next-goal')?.addEventListener('click', () => {
   const goal = engine.getNextGoal();
   if (goal.action === 'boost') {
     engine.activateHappyHour();
@@ -467,12 +737,15 @@ document.getElementById('btn-next-goal').addEventListener('click', () => {
 
 function syncAmbianceButton() {
   const mode = AMBIANCE_MODES.find((m) => m.id === engine.ambiance) || AMBIANCE_MODES[0];
+  document.body.dataset.ambiance = mode.id;
   const btn = document.getElementById('btn-ambiance');
-  btn.textContent = mode.icon;
-  btn.title = `Lighting: ${mode.label} (tap to change)`;
+  if (btn) {
+    btn.textContent = mode.icon;
+    btn.title = `Lighting: ${mode.label} (tap to change)`;
+  }
 }
 
-document.getElementById('btn-ambiance').addEventListener('click', () => {
+document.getElementById('btn-ambiance')?.addEventListener('click', () => {
   audio.startBgmIfAllowed();
   const next = engine.cycleAmbiance();
   audio.playTab();
@@ -482,7 +755,7 @@ document.getElementById('btn-ambiance').addEventListener('click', () => {
   saveGame();
 });
 
-document.getElementById('btn-sound').addEventListener('click', (e) => {
+document.getElementById('btn-sound')?.addEventListener('click', (e) => {
   const mode = audio.cycleMode();
   const icons = { all: '🎵', sfx: '🔊', mute: '🔇' };
   const labels = { all: '🎵 Kalimba Music + Cozy SFX', sfx: '🔊 Cozy SFX Only', mute: '🔇 Sound Muted' };
@@ -490,7 +763,7 @@ document.getElementById('btn-sound').addEventListener('click', (e) => {
   showToast(labels[mode]);
 });
 
-document.getElementById('btn-boost').addEventListener('click', () => {
+document.getElementById('btn-boost')?.addEventListener('click', () => {
   audio.startBgmIfAllowed();
   if (engine.activateHappyHour()) {
     updateHud();
@@ -501,30 +774,37 @@ document.getElementById('btn-boost').addEventListener('click', () => {
   }
 });
 
-document.getElementById('btn-plant-all').addEventListener('click', () => {
+document.getElementById('btn-plant-all')?.addEventListener('click', () => {
   audio.startBgmIfAllowed();
   const n = engine.plantAllEmpty();
   showToast(n > 0 ? `🌱 Planted ${n} ${CROPS[engine.selectedSeed].shortName}s!` : '🌱 All unlocked plots are planted!');
   updateHud();
 });
 
-document.getElementById('btn-water-all').addEventListener('click', () => {
+document.getElementById('btn-water-all')?.addEventListener('click', () => {
   audio.startBgmIfAllowed();
   const n = engine.waterAllPlots();
   showToast(n > 0 ? `💧 Watered ${n} growing plots!` : '💧 All crops are already cozy & damp!');
   updateHud();
 });
 
-document.getElementById('btn-harvest-all').addEventListener('click', () => {
+document.getElementById('btn-harvest-all')?.addEventListener('click', () => {
   audio.startBgmIfAllowed();
   const n = engine.harvestAllReady();
   showToast(n > 0 ? `🧺 Harvested ${n} organic veggies!` : '🌱 Wait a moment for crops to ripen!');
   updateHud();
 });
 
-// --- Seed Selector & Cached Pantry Rendering ---
+// --- Seed Selector (Single-Row Active Pill + Popover) & Cached Pantry ---
 function renderSeedRow() {
+  const activeCrop = CROPS[engine.selectedSeed] || CROPS.carrot;
+  const activeEmoji = document.getElementById('active-seed-emoji');
+  const activeName = document.getElementById('active-seed-name');
+  if (activeEmoji) activeEmoji.textContent = activeCrop.emoji;
+  if (activeName) activeName.textContent = activeCrop.shortName;
+
   const row = document.getElementById('seed-row');
+  if (!row) return;
   row.innerHTML = '';
   for (const cid of CROP_ORDER) {
     const crop = CROPS[cid];
@@ -540,6 +820,7 @@ function renderSeedRow() {
       engine.selectSeed(cid);
       audio.playTab();
       renderSeedRow();
+      closePopovers();
     });
     row.appendChild(btn);
   }
@@ -551,14 +832,22 @@ function renderPantryStrip() {
   if (key === lastPantryKey) return;
   lastPantryKey = key;
 
-  const strip = document.getElementById('pantry-strip');
-  strip.innerHTML = unlocked
+  let total = 0;
+  const html = unlocked
     .map((cid) => {
       const crop = CROPS[cid];
       const qty = engine.pantry[cid] || 0;
+      total += qty;
       return `<span class="pantry-chip${qty === 0 ? ' low' : ''}" title="${crop.name}">${crop.emoji} ${qty}</span>`;
     })
     .join('');
+
+  const mobileStrip = document.getElementById('pantry-strip');
+  const desktopStrip = document.getElementById('pantry-strip-desktop');
+  const summary = document.getElementById('pantry-summary-text');
+  if (mobileStrip) mobileStrip.innerHTML = html;
+  if (desktopStrip) desktopStrip.innerHTML = html;
+  if (summary) summary.textContent = String(total);
 }
 
 function hasAffordableUpgrade() {
@@ -580,10 +869,11 @@ function computeSheetSignature() {
   const readyC = engine.crateOrders.filter((c) => engine.canFulfillCrate(c.id)).length;
   const albumClaims = engine.getClaimableAlbumCount();
   return [
-    openSheet,
+    getEffectiveSheet(),
     upgradeSubTab,
     questSubTab,
     albumSubTab,
+    selectedPostcardCatId || '',
     Math.floor(engine.coins),
     Math.floor(engine.gems),
     engine.acorns,
@@ -591,10 +881,20 @@ function computeSheetSignature() {
     readyQ,
     readyC,
     albumClaims,
-    Math.ceil(engine.wokCooldown),
     engine.unlockedDecor.length,
     engine.featuredMenu.join(','),
   ].join(':');
+}
+
+function syncBadge(id, countOrBool) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (typeof countOrBool === 'boolean') {
+    el.classList.toggle('hidden', !countOrBool);
+  } else {
+    el.textContent = String(countOrBool);
+    el.classList.toggle('hidden', countOrBool === 0);
+  }
 }
 
 function updateHud() {
@@ -620,8 +920,12 @@ function updateHud() {
 
   const needed = xpForLevel(engine.level);
   const pct = Math.min(100, Math.round((engine.xp / needed) * 100));
-  document.getElementById('xp-fill').style.width = `${pct}%`;
-  document.getElementById('xp-label').textContent = `⭐ Lv.${engine.level}  •  ${engine.xp} / ${needed} XP`;
+  const xpFill = document.getElementById('xp-fill');
+  if (xpFill) xpFill.style.width = `${pct}%`;
+  const xpLabel = document.getElementById('xp-label');
+  if (xpLabel) xpLabel.textContent = `Lv.${engine.level} • ${engine.xp} / ${needed} XP`;
+  const guideBtn = document.getElementById('btn-guide');
+  if (guideBtn) guideBtn.title = `Bistro Lv.${engine.level} (${engine.xp}/${needed} XP) — Tap for Guide & Stats`;
 
   // Next Goal pill
   const goal = engine.getNextGoal();
@@ -670,31 +974,26 @@ function updateHud() {
   menuBtn.classList.toggle('has-synergy', syn.activeSynergies.length > 0);
   menuTag.textContent = syn.activeSynergies.length > 0 ? `Menu +${syn.activeSynergies.length}` : 'Menu';
 
-  // Notification badges
+  // Notification badges (Mobile + Desktop)
   const ripe = engine.getReadyCropCount();
-  const ripeDot = document.getElementById('meadow-ripe-dot');
-  ripeDot.textContent = String(ripe);
-  ripeDot.classList.toggle('hidden', ripe === 0);
+  syncBadge('meadow-ripe-dot', ripe);
+  syncBadge('desk-meadow-ripe-dot', ripe);
 
-  const upgDot = document.getElementById('upgrade-dot');
-  upgDot.classList.toggle('hidden', !hasAffordableUpgrade());
+  const canUpg = hasAffordableUpgrade();
+  syncBadge('upgrade-dot', canUpg);
+  syncBadge('desk-upgrade-dot', canUpg);
 
   const readyCrates = engine.crateOrders.filter((c) => engine.canFulfillCrate(c.id)).length;
   const readyQuests = engine.getClaimableQuestCount();
   const totalTasksReady = readyQuests + readyCrates;
 
-  const questsDot = document.getElementById('quests-dot');
-  questsDot.textContent = String(totalTasksReady);
-  questsDot.classList.toggle('hidden', totalTasksReady === 0);
-
-  const truckBadge = document.getElementById('truck-ready-badge');
-  truckBadge.textContent = String(readyCrates);
-  truckBadge.classList.toggle('hidden', readyCrates === 0);
+  syncBadge('quests-dot', totalTasksReady);
+  syncBadge('desk-quests-dot', totalTasksReady);
+  syncBadge('truck-ready-badge', readyCrates);
 
   const albumClaims = engine.getClaimableAlbumCount() + (engine.canPrestige() ? 1 : 0);
-  const albumDot = document.getElementById('album-dot');
-  albumDot.textContent = String(albumClaims);
-  albumDot.classList.toggle('hidden', albumClaims === 0);
+  syncBadge('album-dot', albumClaims);
+  syncBadge('desk-album-dot', albumClaims);
 
   renderPantryStrip();
 }
@@ -715,7 +1014,7 @@ function createPortraitCanvas(drawFn) {
   return wrap;
 }
 
-// --- Cozy Slide-Up Sheets ---
+// --- Cozy Drawers & Desktop Command Deck ---
 function renderSubTabs(tabs, activeId, onSelect) {
   const tabsEl = document.getElementById('sheet-tabs');
   tabsEl.innerHTML = '';
@@ -734,6 +1033,9 @@ function renderSubTabs(tabs, activeId, onSelect) {
 }
 
 function renderSheet() {
+  const activeSheet = getEffectiveSheet();
+  if (!activeSheet) return;
+
   const titleEl = document.getElementById('sheet-title');
   const tabsEl = document.getElementById('sheet-tabs');
   const bodyEl = document.getElementById('sheet-body');
@@ -751,10 +1053,21 @@ function renderSheet() {
     bodyEl.appendChild(h);
   };
 
-  const addRow = ({ title, sub, btnText, btnClass = '', disabled, onClick }) => {
+  const addNote = (text) => {
+    const n = document.createElement('div');
+    n.className = 'sheet-intro-note';
+    n.textContent = text;
+    bodyEl.appendChild(n);
+  };
+
+  const addRow = ({ title, sub, btnText, btnClass = '', disabled, progressPct = null, onClick }) => {
     const row = document.createElement('div');
     row.className = 'card-row';
-    row.innerHTML = `<div class="card-info"><div class="card-title">${title}</div><div class="card-sub">${sub}</div></div>`;
+    const progressHtml =
+      progressPct !== null
+        ? `<div class="mini-progress"><div class="mini-progress-fill" style="width:${progressPct}%"></div></div>`
+        : '';
+    row.innerHTML = `<div class="card-info"><div class="card-title">${title}</div><div class="card-sub">${sub}</div>${progressHtml}</div>`;
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `action-btn${btnClass ? ` ${btnClass}` : ''}`;
@@ -769,13 +1082,13 @@ function renderSheet() {
     bodyEl.appendChild(row);
   };
 
-  if (openSheet === 'upgrades') {
-    titleEl.textContent = '⬆️ Bistro, Helpers & Decor';
+  if (activeSheet === 'upgrades') {
+    titleEl.textContent = 'Bistro, Helpers & Decor';
     renderSubTabs(
       [
-        { id: 'stations', label: '🍳 Stations' },
-        { id: 'helpers', label: '🐾 Helpers' },
-        { id: 'decor', label: `🛋️ Decor (${engine.unlockedDecor.length}/${DECOR_ITEMS.length})` },
+        { id: 'stations', label: 'Stations' },
+        { id: 'helpers', label: 'Helpers' },
+        { id: 'decor', label: `Decor (${engine.unlockedDecor.length}/${DECOR_ITEMS.length})` },
       ],
       upgradeSubTab,
       (id) => {
@@ -785,7 +1098,7 @@ function renderSheet() {
     );
 
     if (upgradeSubTab === 'stations') {
-      addSection('🍳 Cooking Stations & Recipes');
+      addSection('Cooking Stations & Recipes');
       for (const st of engine.stations) {
         const def = STATIONS.find((s) => s.id === st.id);
         const cost = engine.getStationUpgradeCost(st.id);
@@ -795,17 +1108,19 @@ function renderSheet() {
           sub: st.unlocked ? `Faster cooking & +35% value • ${recNames}` : `Adds ${recNames}`,
           btnText: `🐾 ${formatNumber(cost)}`,
           disabled: engine.coins < cost,
+          progressPct: st.unlocked ? Math.min(100, st.level * 12) : 0,
           onClick: () => engine.upgradeOrUnlockStation(st.id),
         });
       }
 
-      addSection('🏡 Expand Bistro & Sprout Meadow');
+      addSection('Expand Bistro & Sprout Meadow');
       const bedCost = engine.getNextBedCost();
       addRow({
         title: `🌱 Soil Beds (${engine.bedsUnlocked}/6)`,
         sub: bedCost !== null ? 'Unlock 4 more organic garden plots!' : 'All cozy meadow beds unlocked!',
         btnText: bedCost !== null ? `🐾 ${formatNumber(bedCost)}` : 'MAX ✨',
         disabled: bedCost === null || engine.coins < bedCost,
+        progressPct: Math.round((engine.bedsUnlocked / 6) * 100),
         onClick: () => engine.unlockNextBed(),
       });
 
@@ -815,10 +1130,11 @@ function renderSheet() {
         sub: tableCost !== null ? 'Welcome 2 more adorable cat guests at once!' : 'Full bustling cat cafe!',
         btnText: tableCost !== null ? `🐾 ${formatNumber(tableCost)}` : 'MAX ✨',
         disabled: tableCost === null || engine.coins < tableCost,
+        progressPct: Math.round((engine.tablesUnlocked / 6) * 100),
         onClick: () => engine.unlockNextTable(),
       });
     } else if (upgradeSubTab === 'helpers') {
-      addSection('🐾 Tip Jar, Waiters & Sprout Buddies');
+      addSection('Tip Jar, Waiters & Sprout Buddies');
       for (const hid of Object.keys(HELPER_UPGRADES)) {
         const cfg = HELPER_UPGRADES[hid];
         const curLv = engine.getHelperLevel(hid);
@@ -828,43 +1144,54 @@ function renderSheet() {
           sub: cfg.role,
           btnText: cost !== null ? `🐾 ${formatNumber(cost)}` : 'MAX ✨',
           disabled: cost === null || engine.coins < cost,
+          progressPct: cfg.maxLevel ? Math.round((curLv / cfg.maxLevel) * 100) : null,
           onClick: () => engine.upgradeHelper(hid),
         });
       }
     } else {
-      const note = document.createElement('div');
-      note.className = 'card-sub';
-      note.textContent = 'Every cozy prop appears right inside your Bistro or Meadow and stays with you forever across Seasons!';
-      bodyEl.appendChild(note);
-
+      // Decor: 3-column Collectible Sticker Grid
+      addNote('Every cozy prop appears live in your Bistro or Meadow and stays forever across Seasons!');
+      const grid = document.createElement('div');
+      grid.className = 'sticker-grid';
       for (const item of DECOR_ITEMS) {
         const owned = engine.unlockedDecor.includes(item.id);
-        const sceneLbl = item.scene === 'bistro' ? '🍽️ Bistro' : '🌱 Meadow';
-        addRow({
-          title: `${item.emoji} ${item.name}`,
-          sub: `${sceneLbl} • ${item.bonusText}`,
-          btnText: owned ? 'Placed ✓' : `🐾 ${formatNumber(item.costCoins)}`,
-          btnClass: owned ? 'equipped' : '',
-          disabled: owned || engine.coins < item.costCoins,
-          onClick: () => engine.buyDecor(item.id),
+        const sceneLbl = item.scene === 'bistro' ? 'Bistro' : 'Meadow';
+        const card = document.createElement('div');
+        card.className = `sticker-card${owned ? '' : engine.coins >= item.costCoins ? ' claimable' : ''}`;
+        card.innerHTML = `
+          <div class="portrait-badge">${item.emoji}</div>
+          <div class="sticker-name">${item.name}</div>
+          <div class="sticker-meta">${sceneLbl} • ${item.bonusText}</div>
+        `;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `action-btn${owned ? ' equipped' : ''}`;
+        btn.textContent = owned ? 'Placed ✓' : `🐾 ${formatNumber(item.costCoins)}`;
+        btn.disabled = owned || engine.coins < item.costCoins;
+        btn.addEventListener('click', () => {
+          engine.buyDecor(item.id);
+          updateHud();
+          renderSheet();
         });
+        card.appendChild(btn);
+        grid.appendChild(card);
       }
+      bodyEl.appendChild(grid);
     }
 
     bodyEl.scrollTop = prevScroll;
     return;
   }
 
-  if (openSheet === 'quests') {
+  if (activeSheet === 'quests') {
     const readyQ = engine.getClaimableQuestCount();
     const readyC = engine.crateOrders.filter((c) => engine.canFulfillCrate(c.id)).length;
-    titleEl.textContent = '🎯 Quests, Crates, Wok & Menu';
+    titleEl.textContent = 'Quests, Crates & Menu';
     renderSubTabs(
       [
-        { id: 'quests', label: `🎯 Quests${readyQ ? ` (${readyQ})` : ''}` },
-        { id: 'crates', label: `🚚 Crates${readyC ? ` (${readyC})` : ''}` },
-        { id: 'wok', label: engine.wokCooldown <= 0 ? '🍳 Wok ✨' : '🍳 Wok' },
-        { id: 'menu', label: '🍽️ Menu' },
+        { id: 'quests', label: `Quests${readyQ ? ` (${readyQ})` : ''}` },
+        { id: 'crates', label: `Crates${readyC ? ` (${readyC})` : ''}` },
+        { id: 'menu', label: 'Menu' },
       ],
       questSubTab,
       (id) => {
@@ -874,10 +1201,7 @@ function renderSheet() {
     );
 
     if (questSubTab === 'quests') {
-      const note = document.createElement('div');
-      note.className = 'card-sub';
-      note.textContent = `Completed ${engine.questsCompleted} cozy quests! Claim rewards to charge Happy Hour & earn Star Gems.`;
-      bodyEl.appendChild(note);
+      addNote(`Completed ${engine.questsCompleted} cozy quests! Claim rewards to charge Happy Hour & earn Star Gems.`);
 
       for (const q of engine.quests) {
         const done = q.progress >= q.target;
@@ -887,7 +1211,7 @@ function renderSheet() {
         row.innerHTML = `
           <div class="card-info">
             <div class="card-title">${q.icon} ${q.title}</div>
-            <div class="card-sub">Progress: ${q.progress}/${q.target}  •  Reward: 🐾 ${formatNumber(q.rewardCoins)} + 💎 ${q.rewardGems}</div>
+            <div class="card-sub">Progress: ${q.progress}/${q.target} • Reward: 🐾 ${formatNumber(q.rewardCoins)} + 💎 ${q.rewardGems}</div>
             <div class="mini-progress"><div class="mini-progress-fill" style="width:${pct}%"></div></div>
           </div>
         `;
@@ -907,63 +1231,6 @@ function renderSheet() {
       return;
     }
 
-    if (questSubTab === 'wok') {
-      const card = document.createElement('div');
-      card.className = 'wok-card';
-
-      if (engine.wokCooldown > 0) {
-        card.innerHTML = `
-          <div class="card-title">🍳 Chef's Sizzling Wok Resting</div>
-          <div class="card-sub" id="wok-cooldown-label">Ready again in ${Math.ceil(engine.wokCooldown)}s!${
-            wokMini.lastResult
-              ? ` Last Feast: ${wokMini.lastResult.hits}/3 Sweet-Spot Tosses (+${formatNumber(wokMini.lastResult.rewardCoins)} 🐾 +${wokMini.lastResult.rewardGems} 💎)`
-              : ''
-          }</div>
-        `;
-        bodyEl.appendChild(card);
-        return;
-      }
-
-      card.innerHTML = `
-        <div class="card-title">🔥 Chef's Rainbow Wok Toss (${wokMini.round + 1}/3)</div>
-        <div class="card-sub">Tap <strong>TOSS NOW!</strong> when the pink heart glides into the golden-green sweet zone! Every toss wins treats!</div>
-        <div class="wok-meter">
-          <div class="wok-sweet-zone"></div>
-          <div class="wok-cursor" id="wok-cursor" style="left: ${Math.round(wokMini.pos * 100)}%"></div>
-        </div>
-        <div class="card-sub" id="wok-score-sub">✨ Sweet-Spot Hits: <strong>${wokMini.hits}</strong> / 3</div>
-      `;
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'action-btn wok-toss-btn';
-      btn.id = 'btn-wok-action';
-      btn.textContent = `🔥 TOSS NOW! (${wokMini.round + 1}/3)`;
-      btn.addEventListener('click', () => {
-        const inSweetZone = wokMini.pos >= 0.31 && wokMini.pos <= 0.69;
-        if (inSweetZone) {
-          wokMini.hits += 1;
-          audio.playGolden();
-        } else {
-          audio.playSizzle();
-        }
-        wokMini.round += 1;
-        wokMini.speed = 1.05 + wokMini.round * 0.28;
-
-        if (wokMini.round >= 3) {
-          const res = engine.completeWokMiniGame(wokMini.hits);
-          wokMini.lastResult = res;
-          wokMini.round = 0;
-          wokMini.hits = 0;
-          wokMini.speed = 1.05;
-        }
-        updateHud();
-        renderSheet();
-      });
-      card.appendChild(btn);
-      bodyEl.appendChild(card);
-      return;
-    }
-
     if (questSubTab === 'menu') {
       const syn = engine.getMenuSynergy();
       const banner = document.createElement('div');
@@ -973,7 +1240,7 @@ function renderSheet() {
         : '<span class="card-sub">Feature 2–3 unlocked dishes with matching flavor tags to activate Bistro Synergies!</span>';
       banner.innerHTML = `
         <div class="season-header">
-          <div class="card-title">🍽️ Today's Featured Menu (${syn.featuredIds.length}/3)</div>
+          <div class="card-title">Today's Featured Menu (${syn.featuredIds.length}/3)</div>
           <button type="button" class="action-btn ghost" id="btn-auto-menu">✨ Auto-Best</button>
         </div>
         <div class="card-sub">Featured dishes earn <strong>+15%</strong> extra coins &amp; unlock flavor tag combos!</div>
@@ -1016,11 +1283,7 @@ function renderSheet() {
     }
 
     // Crates sub-tab
-    const note = document.createElement('div');
-    note.className = 'card-sub';
-    note.textContent = 'Pack fresh Sprout Meadow veggies for neighbors! Tap 🔄 to swap any crate order.';
-    bodyEl.appendChild(note);
-
+    addNote('Pack fresh Sprout Meadow veggies for neighbors! Tap 🔄 to swap any crate order.');
     for (const crate of engine.crateOrders) {
       const ready = engine.canFulfillCrate(crate.id);
       const row = document.createElement('div');
@@ -1038,7 +1301,7 @@ function renderSheet() {
       row.innerHTML = `
         <div class="card-info">
           <div class="card-title">📦 ${crate.title}</div>
-          <div class="card-sub">Reward: 🐾 ${formatNumber(crate.rewardCoins)}  •  💎 ${crate.rewardGems}</div>
+          <div class="card-sub">Reward: 🐾 ${formatNumber(crate.rewardCoins)} • 💎 ${crate.rewardGems}</div>
           <div class="crate-items">${pillsHtml}</div>
         </div>
       `;
@@ -1074,14 +1337,14 @@ function renderSheet() {
     return;
   }
 
-  if (openSheet === 'album') {
-    titleEl.textContent = '📖 Album, Hats & Seasons';
+  if (activeSheet === 'album') {
+    titleEl.textContent = 'Album, Hats & Seasons';
     renderSubTabs(
       [
-        { id: 'cats', label: '🐱 Guests' },
-        { id: 'recipes', label: '🍲 Recipes' },
-        { id: 'hats', label: '👒 Hats' },
-        { id: 'seasons', label: engine.canPrestige() ? '🌸 Seasons ✨' : '🌸 Seasons' },
+        { id: 'cats', label: 'Guests' },
+        { id: 'recipes', label: 'Recipes' },
+        { id: 'hats', label: 'Hats' },
+        { id: 'seasons', label: engine.canPrestige() ? 'Seasons ✨' : 'Seasons' },
       ],
       albumSubTab,
       (id) => {
@@ -1092,38 +1355,55 @@ function renderSheet() {
 
     if (albumSubTab === 'cats') {
       const metCount = CAT_BREEDS.filter((b) => (engine.catVisits[b.id] || 0) > 0).length;
-      const sub = document.createElement('div');
-      sub.className = 'card-sub';
-      sub.textContent = `Friends Served: ${metCount}/${CAT_BREEDS.length} • Serve cats to unlock heartwarming Postcards & Star Gems!`;
-      bodyEl.appendChild(sub);
+      addNote(`Friends Served: ${metCount}/${CAT_BREEDS.length} • Tap a friend to read their favorite dish & signed postcard!`);
 
+      // Show selected cat's bio/postcard banner above the 3-column sticker grid
+      const selectedBreed = CAT_BREEDS.find((b) => b.id === selectedPostcardCatId);
+      if (selectedBreed) {
+        const visits = engine.catVisits[selectedBreed.id] || 0;
+        const fav = RECIPES[selectedBreed.favRecipe];
+        const unlocked = visits >= selectedBreed.milestoneVisits;
+        const banner = document.createElement('div');
+        banner.className = 'postcard-banner';
+        banner.innerHTML = unlocked
+          ? `<div class="postcard-title">💌 ${selectedBreed.name} — ${selectedBreed.postcardTitle}</div><div>${selectedBreed.postcardNote}</div><div class="card-sub" style="margin-top:4px">💕 Loves ${fav.emoji} ${fav.name} • Served ${visits}x</div>`
+          : `<div class="postcard-title">🐾 ${selectedBreed.name} • ${selectedBreed.title}</div><div>${selectedBreed.bio}</div><div class="card-sub" style="margin-top:4px">💕 Loves ${fav.emoji} ${fav.name} • Serve ${selectedBreed.milestoneVisits}x for postcard (${visits}/${selectedBreed.milestoneVisits})</div>`;
+        bodyEl.appendChild(banner);
+      }
+
+      const grid = document.createElement('div');
+      grid.className = 'sticker-grid';
       for (const breed of CAT_BREEDS) {
         const visits = engine.catVisits[breed.id] || 0;
         const claimed = engine.claimedCatMilestones[breed.id];
         const canClaim = visits >= breed.milestoneVisits && !claimed;
         const fav = RECIPES[breed.favRecipe];
-        const postcardUnlocked = visits >= breed.milestoneVisits;
 
-        const row = document.createElement('div');
-        row.className = 'card-row';
-        row.appendChild(
+        const card = document.createElement('div');
+        card.className = `sticker-card${canClaim ? ' claimable' : visits === 0 ? ' locked-card' : ''}`;
+        card.style.cursor = 'pointer';
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('button')) return;
+          selectedPostcardCatId = selectedPostcardCatId === breed.id ? null : breed.id;
+          audio.playTab();
+          renderSheet();
+        });
+
+        card.appendChild(
           createPortraitCanvas((ctx) => {
             drawCat(ctx, { x: 22, y: 27, breedId: breed.id, scale: 0.92, happy: visits > 0 });
           })
         );
 
-        const info = document.createElement('div');
-        info.className = 'card-info';
-        const postcardHtml = postcardUnlocked
-          ? `<div class="postcard-box"><div class="postcard-title">💌 ${breed.postcardTitle}</div>${breed.postcardNote}</div>`
-          : `<div class="card-sub">💌 Serve ${breed.milestoneVisits}x to unlock ${breed.name}'s signed postcard!</div>`;
-        info.innerHTML = `
-          <div class="card-title">${breed.name} <span style="font-weight:600;font-size:11.5px;color:#7e5a4d">• ${breed.title}</span></div>
-          <div class="card-sub">${breed.bio}</div>
-          <div class="card-sub"><strong>💕 Loves:</strong> ${fav.emoji} ${fav.name} • <strong>Served:</strong> ${visits}x</div>
-          ${postcardHtml}
-        `;
-        row.appendChild(info);
+        const nameEl = document.createElement('div');
+        nameEl.className = 'sticker-name';
+        nameEl.textContent = breed.name;
+        card.appendChild(nameEl);
+
+        const metaEl = document.createElement('div');
+        metaEl.className = 'sticker-meta';
+        metaEl.textContent = `${fav.emoji} ${visits}x`;
+        card.appendChild(metaEl);
 
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -1131,29 +1411,28 @@ function renderSheet() {
         btn.textContent = claimed
           ? 'Bestie ♥'
           : canClaim
-            ? `Claim +${breed.gemReward} 💎`
+            ? `+${breed.gemReward} 💎`
             : `${visits}/${breed.milestoneVisits}`;
         btn.disabled = !canClaim;
         btn.addEventListener('click', () => {
           engine.claimCatMilestone(breed.id);
           updateHud();
         });
-        row.appendChild(btn);
-        bodyEl.appendChild(row);
+        card.appendChild(btn);
+        grid.appendChild(card);
       }
+      bodyEl.appendChild(grid);
       bodyEl.scrollTop = prevScroll;
       return;
     }
 
     if (albumSubTab === 'recipes') {
-      const sub = document.createElement('div');
-      sub.className = 'card-sub';
-      sub.textContent = `Cook dishes to earn up to 3★ Mastery (+15% permanent dish value per star & +3 💎 bonus)!`;
-      bodyEl.appendChild(sub);
+      addNote('Cook dishes to earn up to 3★ Mastery (+15% permanent dish value per star & +3 💎 bonus)!');
+      const grid = document.createElement('div');
+      grid.className = 'sticker-grid';
 
       for (const rid of RECIPE_ORDER) {
         const rec = RECIPES[rid];
-        const crop = CROPS[rec.cropId];
         const served = engine.recipeServed[rid] || 0;
         const stars = getRecipeMasteryStars(served);
         const claimedStars = engine.claimedRecipeStars[rid] || 0;
@@ -1161,33 +1440,35 @@ function renderSheet() {
         const nextGoal = RECIPE_MASTERY_THRESHOLDS[stars] || RECIPE_MASTERY_THRESHOLDS[2];
         const starText = '★'.repeat(stars) + '☆'.repeat(3 - stars);
         const curPrice = engine.getDishPrice(rid, { isFarmFresh: true });
-        const tagsHtml = (rec.tags || [])
-          .map((t) => `<span class="flavor-tag">${FLAVOR_TAGS[t].emoji} ${FLAVOR_TAGS[t].name}</span>`)
-          .join('');
 
-        const row = document.createElement('div');
-        row.className = 'card-row';
-        row.appendChild(
+        const card = document.createElement('div');
+        card.className = `sticker-card${canClaim ? ' claimable' : served === 0 ? ' locked-card' : ''}`;
+        card.appendChild(
           createPortraitCanvas((ctx) => {
             drawDishIcon(ctx, rid, 22, 23, 1.35, stars >= 3);
           })
         );
 
-        const info = document.createElement('div');
-        info.className = 'card-info';
-        info.innerHTML = `
-          <div class="card-title">${rec.name} <span style="color:#e29d24">${starText}</span></div>
-          <div class="card-sub">${rec.desc}</div>
-          <div class="card-sub">🌱 Uses ${crop.emoji} ${crop.shortName} • Fresh: <strong>🐾 ${formatNumber(curPrice)}</strong> • Cooked: ${served}/${nextGoal}</div>
-          <div class="tag-row">${tagsHtml}</div>
-        `;
-        row.appendChild(info);
+        const nameEl = document.createElement('div');
+        nameEl.className = 'sticker-name';
+        nameEl.textContent = rec.name;
+        card.appendChild(nameEl);
+
+        const starsEl = document.createElement('div');
+        starsEl.className = 'sticker-stars';
+        starsEl.textContent = starText;
+        card.appendChild(starsEl);
+
+        const metaEl = document.createElement('div');
+        metaEl.className = 'sticker-meta';
+        metaEl.textContent = `🐾 ${formatNumber(curPrice)}`;
+        card.appendChild(metaEl);
 
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `action-btn${stars >= 3 && !canClaim ? ' equipped' : ' gem'}`;
         btn.textContent = canClaim
-          ? `Claim +${(stars - claimedStars) * 3} 💎`
+          ? `+${(stars - claimedStars) * 3} 💎`
           : stars >= 3
             ? 'Mastered ★'
             : `${served}/${nextGoal}`;
@@ -1196,9 +1477,10 @@ function renderSheet() {
           engine.claimRecipeMastery(rid);
           updateHud();
         });
-        row.appendChild(btn);
-        bodyEl.appendChild(row);
+        card.appendChild(btn);
+        grid.appendChild(card);
       }
+      bodyEl.appendChild(grid);
       bodyEl.scrollTop = prevScroll;
       return;
     }
@@ -1234,7 +1516,7 @@ function renderSheet() {
       card.appendChild(preBtn);
       bodyEl.appendChild(card);
 
-      addSection('🌰 Permanent Golden Acorn Perks');
+      addSection('Permanent Golden Acorn Perks');
       for (const perk of PRESTIGE_PERKS) {
         const curLv = engine.prestigePerks[perk.id] || 0;
         const cost = engine.getPrestigePerkCost(perk.id);
@@ -1244,6 +1526,7 @@ function renderSheet() {
           btnText: cost !== null ? `🌰 ${cost}` : 'MAX ✨',
           btnClass: cost === null ? 'equipped' : '',
           disabled: cost === null || engine.acorns < cost,
+          progressPct: Math.round((curLv / perk.maxLevel) * 100),
           onClick: () => engine.buyPrestigePerk(perk.id),
         });
       }
@@ -1251,24 +1534,30 @@ function renderSheet() {
       return;
     }
 
-    // Hats Wardrobe sub-tab
+    // Hats Wardrobe: 3-column Collectible Sticker Grid
+    addNote('Collect adorable hats for your Chef Cat — each hat grants a cozy bonus!');
+    const grid = document.createElement('div');
+    grid.className = 'sticker-grid';
     for (const hat of HATS) {
       const owned = engine.unlockedHats.includes(hat.id);
       const equipped = engine.equippedHat === hat.id;
-      const row = document.createElement('div');
-      row.className = 'card-row';
-      row.appendChild(
+      const card = document.createElement('div');
+      card.className = `sticker-card${equipped ? ' claimable' : ''}`;
+      card.appendChild(
         createPortraitCanvas((ctx) => {
           drawCat(ctx, { x: 22, y: 29, breedId: 'calico', scale: 0.86, hatId: hat.id, happy: equipped });
         })
       );
-      const info = document.createElement('div');
-      info.className = 'card-info';
-      info.innerHTML = `
-        <div class="card-title">${hat.emoji} ${hat.name}</div>
-        <div class="card-sub">${hat.bonusText}</div>
-      `;
-      row.appendChild(info);
+
+      const nameEl = document.createElement('div');
+      nameEl.className = 'sticker-name';
+      nameEl.textContent = hat.name;
+      card.appendChild(nameEl);
+
+      const metaEl = document.createElement('div');
+      metaEl.className = 'sticker-meta';
+      metaEl.textContent = hat.bonusText;
+      card.appendChild(metaEl);
 
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -1280,24 +1569,27 @@ function renderSheet() {
         updateHud();
         renderSheet();
       });
-      row.appendChild(btn);
-      bodyEl.appendChild(row);
+      card.appendChild(btn);
+      grid.appendChild(card);
     }
+    bodyEl.appendChild(grid);
     bodyEl.scrollTop = prevScroll;
     return;
   }
 
-  if (openSheet === 'guide') {
+  if (activeSheet === 'guide') {
     const season = engine.getCurrentSeason();
-    titleEl.textContent = '📖 Cozy Guide & Bistro Stats';
+    const needed = xpForLevel(engine.level);
+    titleEl.textContent = 'Cozy Guide & Bistro Stats';
     const box = document.createElement('div');
     box.className = 'guide-box';
     box.innerHTML = `
-      <p><strong>🔥 1. Cozy Flow &amp; VIP Cravings:</strong> Chain harvests, sizzles &amp; pets for up to <strong>3.0x Cozy Flow</strong>! Serve VIPs while their golden 👑 ring glows for a Bonus Chest (never any penalty if missed).</p>
+      <p><strong>⭐ Progress:</strong> Bistro Lv.${engine.level} (${engine.xp} / ${needed} XP) • ${season.icon} ${season.name}</p>
+      <p><strong>🔥 1. Cozy Flow &amp; VIP Cravings:</strong> Chain harvests, sizzles &amp; pets for up to <strong>3.0x Cozy Flow</strong>! Serve VIPs while their golden 👑 ring glows for a Bonus Chest.</p>
       <p><strong>🍽️ 2. Featured Menu Synergies:</strong> Pick 3 specials in <strong>Quests → Menu</strong> (or tap <strong>Auto-Best</strong>) to activate flavor tag multipliers!</p>
-      <p><strong>🛋️ 3. Visible Decor &amp; Postcards:</strong> Buy props in <strong>Upgrade → Decor</strong> to see them appear live in your Bistro &amp; Meadow, and collect signed cat postcards in <strong>Album → Guests</strong>.</p>
+      <p><strong>🛋️ 3. Visible Decor &amp; Postcards:</strong> Buy props in <strong>Shop → Decor</strong> to place them live in your Bistro &amp; Meadow, and collect signed cat postcards in <strong>Album → Guests</strong>.</p>
       <p><strong>🌸 4. Seasonal Grand Opening:</strong> At Lv.5+, host a cozy prestige in <strong>Album → Seasons</strong> to earn permanent 🌰 Golden Acorns while keeping all Decor, Hats, Postcards &amp; Mastery!</p>
-      <p><strong>Stats:</strong> ${season.icon} ${season.name} • 🍽️ ${engine.totalDishesServed} dishes • 🥕 ${engine.totalCropsHarvested} crops • ✨ ${engine.goldenDishesCooked} golden • 🛋️ ${engine.unlockedDecor.length}/${DECOR_ITEMS.length} decor</p>
+      <p><strong>Stats:</strong> 🍽️ ${engine.totalDishesServed} dishes • 🥕 ${engine.totalCropsHarvested} crops • ✨ ${engine.goldenDishesCooked} golden • 🛋️ ${engine.unlockedDecor.length}/${DECOR_ITEMS.length} decor</p>
     `;
     bodyEl.appendChild(box);
 
@@ -1314,7 +1606,7 @@ function renderSheet() {
         clearTimeout(resetConfirmTimer);
         resetConfirmTimer = setTimeout(() => {
           pendingResetConfirm = false;
-          if (openSheet === 'guide') renderSheet();
+          if (getEffectiveSheet() === 'guide') renderSheet();
         }, 4000);
         return;
       }
@@ -1325,7 +1617,11 @@ function renderSheet() {
       syncAmbianceButton();
       renderSeedRow();
       updateHud();
-      closeDrawer();
+      if (isDesktopLayout()) {
+        renderSheet();
+      } else {
+        closeDrawer();
+      }
       showToast('🌱 Started a fresh cozy bistro!');
     });
     bodyEl.appendChild(resetBtn);
@@ -1354,9 +1650,12 @@ function frame(now) {
     if (coinsEl) coinsEl.textContent = formatNumber(Math.round(displayedCoins));
   }
 
-  // Animate Wok Toss Mini-Game cursor smoothly if open!
-  if (openSheet === 'quests' && questSubTab === 'wok') {
+  // Animate Wok Toss Mini-Game cursor smoothly if modal is open!
+  if (wokModalOpen) {
     if (engine.wokCooldown <= 0) {
+      if (document.getElementById('wok-cooldown-label')) {
+        renderWokModal();
+      }
       wokMini.pos += wokMini.dir * wokMini.speed * dt;
       if (wokMini.pos >= 0.95) {
         wokMini.pos = 0.95;
@@ -1385,11 +1684,10 @@ function frame(now) {
     hudAccum = 0;
     updateHud();
 
-    // Live-refresh open drawers when state changes (skip active Wok cursor so it never stutters!)
-    if (openSheet) {
-      const isActiveWokPlaying = openSheet === 'quests' && questSubTab === 'wok' && engine.wokCooldown <= 0 && !document.getElementById('wok-cooldown-label');
+    // Live-refresh open drawers / desktop Command Deck when state changes
+    if (getEffectiveSheet()) {
       const sig = computeSheetSignature();
-      if (!isActiveWokPlaying && sig !== lastSheetSignature) {
+      if (sig !== lastSheetSignature) {
         renderSheet();
       }
     }
@@ -1412,6 +1710,11 @@ lastKnownAcorns = engine.acorns;
 syncAmbianceButton();
 renderSeedRow();
 updateHud();
+if (isDesktopLayout()) {
+  openSheet = desktopSheet;
+  renderSheet();
+}
+syncActiveNavHighlight();
 
 if (engine.pendingWelcomeBack) {
   showWelcomeBackModal();
@@ -1420,4 +1723,14 @@ if (engine.pendingWelcomeBack) {
 requestAnimationFrame(frame);
 
 // Expose for clean debugging & automated browser inspection
-window.__whiskerSprout = { engine, renderer, audio, switchScene, openDrawer, closeDrawer, showWelcomeBackModal };
+window.__whiskerSprout = {
+  engine,
+  renderer,
+  audio,
+  switchScene,
+  openDrawer,
+  closeDrawer,
+  openWokModal,
+  closeWokModal,
+  showWelcomeBackModal,
+};
