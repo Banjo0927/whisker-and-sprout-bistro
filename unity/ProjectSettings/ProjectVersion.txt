@@ -1,0 +1,2 @@
+m_EditorVersion: 6000.0.46f1
+m_EditorVersionWithRevision: 6000.0.46f1 (recommended Unity 6 LTS with Android API 36 & 16KB page support)

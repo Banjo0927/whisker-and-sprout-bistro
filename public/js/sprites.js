@@ -175,21 +175,27 @@ export function drawCat(ctx, {
   carryingGolden = false,
 }) {
   const breed = CAT_BREEDS.find((b) => b.id === breedId) || CAT_BREEDS[0];
-  const walkBob = isWalking ? Math.abs(Math.sin(time * 10)) * 3.5 : Math.sin(time * 3 + x * 0.04) * 1.1;
-  const bounceLift = bounce > 0 ? Math.sin(bounce * Math.PI) * 9 : 0;
-  const stretch = 1 + (bounce > 0 ? Math.sin(bounce * Math.PI) * 0.08 : 0);
+  const seed = x * 0.13 + breed.id.length * 1.7;
+  const walkBob = isWalking ? Math.abs(Math.sin(time * 10.5)) * 3.8 : Math.sin(time * 2.8 + seed) * 1.1;
+  const walkTilt = isWalking ? Math.sin(time * 10.5) * 0.065 : Math.sin(time * 1.9 + seed) * 0.015;
+  const breath = Math.sin(time * 2.8 + seed) * 0.028;
+  const bounceWave = bounce > 0 ? Math.sin(bounce * Math.PI) : 0;
+  const bounceLift = bounceWave * 10;
+  const scaleX = scale * (1 - bounceWave * 0.13 + breath * 0.6);
+  const scaleY = scale * (1 + bounceWave * 0.15 - breath);
 
   ctx.save();
-  drawShadow(ctx, x, y + 14 * scale, 16 * scale, 5.5 * scale);
+  drawShadow(ctx, x, y + 14 * scale, (16 - bounceWave * 2.5) * scale, (5.5 - bounceWave * 0.8) * scale);
   ctx.translate(x, y - walkBob - bounceLift);
-  ctx.scale(scale * (2 - stretch), scale * stretch);
+  ctx.rotate(walkTilt);
+  ctx.scale(scaleX, scaleY);
   ctx.strokeStyle = INK;
   ctx.lineWidth = 2.6;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
   // Wagging tail
-  const tailWag = Math.sin(time * 5.2 + x * 0.1) * 4;
+  const tailWag = Math.sin(time * 5.2 + x * 0.1) * 4.5;
   ctx.strokeStyle = INK;
   ctx.lineWidth = 7.5;
   ctx.beginPath();
@@ -217,7 +223,9 @@ export function drawCat(ctx, {
     }
   }
 
-  // Cute ears
+  // Cute ears with occasional natural twitch!
+  const twitchPhase = (time + seed * 1.9) % 5.8;
+  const rightEarTwitch = twitchPhase < 0.22 ? Math.sin((twitchPhase / 0.22) * Math.PI) * 2.4 : 0;
   ctx.strokeStyle = INK;
   ctx.lineWidth = 2.5;
   // Left ear
@@ -233,7 +241,7 @@ export function drawCat(ctx, {
   ctx.fillStyle = breed.id === 'calico' ? breed.body : breed.ear;
   ctx.beginPath();
   ctx.moveTo(13, -8);
-  ctx.lineTo(14, -20);
+  ctx.lineTo(14 + rightEarTwitch, -20 + rightEarTwitch * 0.4);
   ctx.lineTo(4, -14);
   ctx.closePath();
   ctx.fill();
@@ -336,7 +344,8 @@ export function drawCat(ctx, {
   ctx.fill();
   ctx.globalAlpha = 1;
 
-  // Eyes & cute "w" mouth
+  // Eyes (with natural blinking & cute specular eye sparkles!) & "w" mouth
+  const isBlinking = !happy && time > 0 && ((time + seed) % 4.3) < 0.13;
   ctx.strokeStyle = INK;
   ctx.fillStyle = INK;
   ctx.lineWidth = 2.1;
@@ -347,11 +356,23 @@ export function drawCat(ctx, {
     ctx.beginPath();
     ctx.arc(6, -5, 2.7, Math.PI, 0);
     ctx.stroke();
+  } else if (isBlinking) {
+    ctx.beginPath();
+    ctx.moveTo(-8.5, -5); ctx.lineTo(-3.5, -5);
+    ctx.moveTo(3.5, -5); ctx.lineTo(8.5, -5);
+    ctx.stroke();
   } else {
     ctx.beginPath();
-    ctx.arc(-6, -5, 2.1, 0, Math.PI * 2);
-    ctx.arc(6, -5, 2.1, 0, Math.PI * 2);
+    ctx.arc(-6, -5, 2.2, 0, Math.PI * 2);
+    ctx.arc(6, -5, 2.2, 0, Math.PI * 2);
     ctx.fill();
+    // Tiny storybook specular eye shine
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(-6.7, -5.8, 0.8, 0, Math.PI * 2);
+    ctx.arc(5.3, -5.8, 0.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = INK;
   }
   ctx.beginPath();
   ctx.moveTo(-3.2, -1.2);
@@ -389,12 +410,17 @@ export function drawCat(ctx, {
 
 // Adorable Sentient Veggie Sprout Buddies from Image 3!
 export function drawSproutBuddy(ctx, { x, y, type = 'pip', time = 0, bounce = 0, hatId = null }) {
-  const bob = Math.abs(Math.sin(time * 4.5 + (type === 'pip' ? 0 : 2))) * 2.5;
-  const jump = bounce > 0 ? Math.sin(bounce * Math.PI) * 12 : 0;
+  const phase = type === 'pip' ? 0 : 2.1;
+  const bob = Math.abs(Math.sin(time * 4.5 + phase)) * 2.8;
+  const bounceWave = bounce > 0 ? Math.sin(bounce * Math.PI) : 0;
+  const jump = bounceWave * 13;
+  const sx = 1 - bounceWave * 0.14 + Math.sin(time * 3.2 + phase) * 0.025;
+  const sy = 1 + bounceWave * 0.16 - Math.sin(time * 3.2 + phase) * 0.025;
 
   ctx.save();
-  drawShadow(ctx, x, y + 12, 14, 5);
+  drawShadow(ctx, x, y + 12, 14 - bounceWave * 2, 5 - bounceWave * 0.8);
   ctx.translate(x, y - bob - jump);
+  ctx.scale(sx, sy);
   ctx.strokeStyle = INK;
   ctx.lineWidth = 2.5;
   ctx.lineCap = 'round';

@@ -10,7 +10,11 @@ import {
   TABLE_UNLOCK_COSTS,
   HELPER_UPGRADES,
   AMBIANCE_MODES,
+  DECOR_ITEMS,
+  SEASONS,
+  PRESTIGE_PERKS,
   QUEST_TEMPLATES,
+  evaluateMenuSynergy,
   getRecipeMasteryStars,
   xpForLevel,
 } from './data.js';
@@ -18,6 +22,7 @@ import {
 // Logical portrait canvas coordinate space (scales crisply to any mobile/desktop DPR)
 export const WORLD_W = 420;
 export const WORLD_H = 680;
+export const WAITER_HOME_XS = [110, 165, 220, 275, 330];
 
 export const TIP_JAR_POS = { x: 372, y: 174 };
 export const COMPOST_POS = { x: 64, y: 154 };
@@ -80,6 +85,11 @@ export class GameEngine {
     // Cozy Boost ("Happy Hour x2")
     this.boostCharge = 55; // 0..100
     this.boostTimer = 0; // seconds remaining of x2 coin boost
+
+    // Cozy Flow Combo (stress-free active streak multiplier)
+    this.comboCount = 0;
+    this.comboTimer = 0;
+    this.comboDecayTick = 0;
 
     // Honey-Paw Tip Jar & Offline Welcome
     this.tipJarLevel = 1;
@@ -166,11 +176,11 @@ export class GameEngine {
     this.nextCustomerId = 1;
     this.spawnTimer = 0.6;
 
-    // Waiters carrying dishes
+    // Waiters carrying dishes (evenly spaced!)
     this.waiterLevel = 1;
     this.waiters = [
-      this._createWaiter(0, 'tabby', 165, 496),
-      this._createWaiter(1, 'calico', 255, 496),
+      this._createWaiter(0, 'tabby', WAITER_HOME_XS[0], 496),
+      this._createWaiter(1, 'calico', WAITER_HOME_XS[1], 496),
     ];
 
     // Sprout Meadow Helper Buddies
@@ -179,9 +189,25 @@ export class GameEngine {
       mochi_sprout: { level: 0, x: 235, y: 318, targetX: 235, targetY: 318, actionTimer: 3.5, bounce: 0, state: 'idle' },
     };
 
-    // Wardrobe (hats)
+    // Wardrobe (hats) & Visible Bistro/Meadow Decor
     this.unlockedHats = ['none', 'straw'];
     this.equippedHat = 'straw';
+    this.unlockedDecor = [];
+
+    // Today's Featured Menu (up to 3 recipes for flavor tag synergies!)
+    this.featuredMenu = ['carrot_juice'];
+
+    // Seasonal Grand Opening Prestige & Golden Acorn Perks
+    this.seasonIndex = 0;
+    this.prestigeCount = 0;
+    this.acorns = 0;
+    this.prestigePerks = {
+      head_start: 0,
+      golden_touch: 0,
+      sprout_blessing: 0,
+      vip_magnet: 0,
+      offline_mastery: 0,
+    };
 
     // Sticker Album: Cat Guest Visits & Recipe Mastery
     this.catVisits = {};
@@ -256,17 +282,89 @@ export class GameEngine {
     return HATS.find((h) => h.id === this.equippedHat) || HATS[0];
   }
 
+  getCurrentSeason() {
+    return SEASONS[this.seasonIndex % SEASONS.length] || SEASONS[0];
+  }
+
+  getDecorBonuses() {
+    let coinBonus = 0;
+    let tipBonus = 0;
+    let speedBonus = 0;
+    let growthBonus = 0;
+    let vipBonus = 0;
+    let goldenChanceBonus = 0;
+    for (const id of this.unlockedDecor) {
+      const item = DECOR_ITEMS.find((d) => d.id === id);
+      if (!item) continue;
+      coinBonus += item.coinBonus || 0;
+      tipBonus += item.tipBonus || 0;
+      speedBonus += item.speedBonus || 0;
+      growthBonus += item.growthBonus || 0;
+      vipBonus += item.vipBonus || 0;
+      goldenChanceBonus += item.goldenChanceBonus || 0;
+    }
+    return { coinBonus, tipBonus, speedBonus, growthBonus, vipBonus, goldenChanceBonus };
+  }
+
+  getMenuSynergy() {
+    const availIds = new Set(this.getAvailableRecipes().map((r) => r.id));
+    const valid = this.featuredMenu.filter((id) => availIds.has(id));
+    return evaluateMenuSynergy(valid);
+  }
+
+  getComboMultiplier() {
+    if (this.comboCount < 2) return 1;
+    const seasonFlow = this.getCurrentSeason().flowBonus || 0;
+    const step = 0.08 * (1 + seasonFlow);
+    return Number(Math.min(3.0, 1 + (this.comboCount - 1) * step).toFixed(2));
+  }
+
+  recordCozyFlow(steps = 1) {
+    this.comboCount = Math.min(20, this.comboCount + steps);
+    this.comboTimer = 9.0;
+    this.comboDecayTick = 0;
+  }
+
   getCoinMultiplier() {
     const hatBonus = this.getEquippedHatDef().coinBonus || 0;
+    const decor = this.getDecorBonuses();
+    const synergy = this.getMenuSynergy();
+    const season = this.getCurrentSeason();
+    const prestigeCoin = (this.prestigePerks.golden_touch || 0) * 0.2;
     const boostMult = this.boostTimer > 0 ? 2 : 1;
     const levelBonus = 1 + (this.level - 1) * 0.08;
-    return (1 + hatBonus) * boostMult * levelBonus;
+    const additive = 1 + hatBonus + decor.coinBonus + synergy.coinBonus + (season.coinBonus || 0);
+    return additive * (1 + prestigeCoin) * boostMult * levelBonus;
   }
 
   getGrowthMultiplier() {
     const hatBonus = this.getEquippedHatDef().growthBonus || 0;
+    const decor = this.getDecorBonuses();
+    const season = this.getCurrentSeason();
+    const prestigeGrowth = (this.prestigePerks.sprout_blessing || 0) * 0.18;
     const weatherMult = this.weatherBonusTimer > 0 ? 2.2 : 1;
-    return (1 + hatBonus) * weatherMult;
+    return (1 + hatBonus + decor.growthBonus + (season.growthBonus || 0) + prestigeGrowth) * weatherMult;
+  }
+
+  getTipRateMultiplier() {
+    const decor = this.getDecorBonuses();
+    const synergy = this.getMenuSynergy();
+    const season = this.getCurrentSeason();
+    return 1 + decor.tipBonus + synergy.tipBonus + (season.tipBonus || 0);
+  }
+
+  getCookSpeedBonus() {
+    const decor = this.getDecorBonuses();
+    const synergy = this.getMenuSynergy();
+    return decor.speedBonus + synergy.speedBonus;
+  }
+
+  getVipChance() {
+    const decor = this.getDecorBonuses();
+    const synergy = this.getMenuSynergy();
+    const season = this.getCurrentSeason();
+    const perk = (this.prestigePerks.vip_magnet || 0) * 0.06;
+    return Math.min(0.55, 0.16 + decor.vipBonus + synergy.vipBonus + (season.vipBonus || 0) + perk);
   }
 
   getTipJarCap() {
@@ -284,7 +382,7 @@ export class GameEngine {
       const def = STATIONS.find((s) => s.id === st.id);
       for (const rId of def.recipes) {
         const rec = RECIPES[rId];
-        // Fixed bug: only allow recipes whose crop is also unlocked at the current Bistro level!
+        // Only allow recipes whose crop is also unlocked at the current Bistro level!
         if (rec && rec.unlockLevel <= this.level && CROPS[rec.cropId].unlockLevel <= this.level) {
           list.push(rec);
         }
@@ -293,15 +391,17 @@ export class GameEngine {
     return list.length ? list : [RECIPES.carrot_juice];
   }
 
-  getDishPrice(recipeId, { isGolden = false, isFarmFresh = false, isVip = false } = {}) {
+  getDishPrice(recipeId, { isGolden = false, isFarmFresh = false, isVip = false, includeCombo = false } = {}) {
     const rec = RECIPES[recipeId];
     if (!rec) return 20;
     const st = this.stations.find((s) => s.id === rec.stationId);
     const stationLevelMult = 1 + ((st?.level || 1) - 1) * 0.35;
     const masteryStars = getRecipeMasteryStars(this.recipeServed[recipeId] || 0);
     const masteryMult = 1 + masteryStars * 0.15;
+    const featuredMult = this.featuredMenu.includes(recipeId) ? 1.15 : 1;
 
-    let price = rec.basePrice * stationLevelMult * masteryMult * this.getCoinMultiplier();
+    let price = rec.basePrice * stationLevelMult * masteryMult * featuredMult * this.getCoinMultiplier();
+    if (includeCombo) price *= this.getComboMultiplier();
     if (isFarmFresh) price *= 1.5;
     if (isGolden) price *= 2.25; // +125% Golden Dish!
     if (isVip) price *= 2.2;
@@ -508,6 +608,27 @@ export class GameEngine {
       age: 0,
       duration: 0.6,
     });
+    this.pushEffect({
+      kind: 'tap_ring',
+      scene: 'bistro',
+      x: TIP_JAR_POS.x,
+      y: TIP_JAR_POS.y,
+      color: '#FFD24D',
+      age: 0,
+      duration: 0.45,
+    });
+    for (let i = 0; i < 4; i++) {
+      this.pushEffect({
+        kind: 'coin_arc',
+        scene: 'bistro',
+        x: TIP_JAR_POS.x,
+        y: TIP_JAR_POS.y - 10,
+        vx: (i - 1.5) * 34,
+        vy: -78 - i * 10,
+        age: 0,
+        duration: 0.72,
+      });
+    }
     this._recordQuestProgress('collect_tips', 1);
     this.emit('tipJarCollected', { amount });
     return amount;
@@ -636,7 +757,7 @@ export class GameEngine {
     return { ready: true, blessed };
   }
 
-  interactPlot(plotId, { preferAction = 'auto' } = {}) {
+  interactPlot(plotId, { preferAction = 'auto', fromHelper = false } = {}) {
     const plot = this.plots[plotId];
     if (!plot || plot.bedIdx >= this.bedsUnlocked) return null;
 
@@ -664,6 +785,7 @@ export class GameEngine {
 
       this.addXp(crop.xp * goldenMult);
       this.boostCharge = Math.min(100, this.boostCharge + 4);
+      if (!fromHelper) this.recordCozyFlow(1);
       this._recordQuestProgress('harvest_crops', qty);
 
       this.pushEffect({
@@ -684,10 +806,11 @@ export class GameEngine {
     // 2. Empty -> plant selected seed
     if (!plot.cropId && (preferAction === 'auto' || preferAction === 'plant')) {
       const seedId = this.getUnlockedCrops().includes(this.selectedSeed) ? this.selectedSeed : 'carrot';
+      const goldenChance = 0.06 + this.getDecorBonuses().goldenChanceBonus;
       plot.cropId = seedId;
       plot.progress = 0.04;
       plot.watered = false;
-      plot.golden = this.rng() < 0.06; // 6% natural lucky golden sprout!
+      plot.golden = this.rng() < goldenChance;
       plot.bounce = 0.85;
       this.pushEffect({
         kind: 'sparkle',
@@ -769,7 +892,8 @@ export class GameEngine {
     const h = this.helpers[helperId];
     if (!h || h.level <= 0) return false;
     h.bounce = 1.2;
-    const bonus = Math.max(4, Math.round(5 * this.getCoinMultiplier()));
+    this.recordCozyFlow(1);
+    const bonus = Math.max(4, Math.round(5 * this.getCoinMultiplier() * this.getComboMultiplier()));
     this.addCoins(bonus, h.x, h.y - 26, 'meadow', `+${bonus} ✨`);
     this.pushEffect({ kind: 'heart', scene: 'meadow', x: h.x, y: h.y - 30, age: 0, duration: 0.9 });
     this._recordQuestProgress('pet_friends', 1);
@@ -827,7 +951,7 @@ export class GameEngine {
     const targetX = tbl.x + seat.dx;
     const targetY = tbl.y + seat.dy;
 
-    const isVip = this.totalDishesServed >= 2 && this.rng() < 0.16;
+    const isVip = this.totalDishesServed >= 2 && this.rng() < this.getVipChance();
     const vipBreeds = CAT_BREEDS.filter((b) => b.isVip);
     const regularBreeds = CAT_BREEDS.filter((b) => !b.isVip);
     const breed = isVip
@@ -835,16 +959,24 @@ export class GameEngine {
       : regularBreeds[Math.floor(this.rng() * regularBreeds.length)];
 
     const availableRecipes = this.getAvailableRecipes();
-    // 35% chance for cat to crave their favorite dish if it's available!
+    // 38% chance for cat to crave their favorite dish if available; otherwise slight bias toward Featured Menu!
     const favAvailable = availableRecipes.find((r) => r.id === breed.favRecipe);
-    const recipe = favAvailable && this.rng() < 0.38
-      ? favAvailable
-      : availableRecipes[Math.floor(this.rng() * availableRecipes.length)];
+    const featuredAvailable = availableRecipes.filter((r) => this.featuredMenu.includes(r.id));
+    let recipe;
+    if (favAvailable && this.rng() < 0.38) {
+      recipe = favAvailable;
+    } else if (featuredAvailable.length > 0 && this.rng() < 0.45) {
+      recipe = featuredAvailable[Math.floor(this.rng() * featuredAvailable.length)];
+    } else {
+      recipe = availableRecipes[Math.floor(this.rng() * availableRecipes.length)];
+    }
 
     const customer = {
       id: this.nextCustomerId++,
       breedId: breed.id,
       isVip: Boolean(breed.isVip),
+      vipCravingTimer: breed.isVip ? 22 : 0,
+      vipCravingMax: breed.isVip ? 22 : 0,
       tableIdx: slot.tableIdx,
       seatIdx: slot.seatIdx,
       seatSide: seat.side,
@@ -881,6 +1013,16 @@ export class GameEngine {
       st.sizzleTaps += 1;
       st.cookProgress = Math.min(1, st.cookProgress + 0.34);
       st.chefBounce = 1.1;
+      this.recordCozyFlow(1);
+      this.pushEffect({
+        kind: 'tap_ring',
+        scene: 'bistro',
+        x: layout.x,
+        y: layout.y + 8,
+        color: st.sizzleTaps >= 3 ? '#FFD24D' : '#FFF7CE',
+        age: 0,
+        duration: 0.42,
+      });
       if (st.sizzleTaps >= 3 && !st.isGolden) {
         st.isGolden = true;
         this.goldenDishesCooked += 1;
@@ -926,6 +1068,7 @@ export class GameEngine {
 
     if (c.state === 'waiting') {
       this._assignOrderToStation(c);
+      this.recordCozyFlow(1);
       this.pushEffect({ kind: 'heart', scene: 'bistro', x: c.x, y: c.y - 26, age: 0, duration: 0.8 });
       this._recordQuestProgress('pet_friends', 1);
       this.emit('customerTap', { customerId, state: c.state });
@@ -938,8 +1081,12 @@ export class GameEngine {
     }
     if (c.state === 'eating') {
       c.eatTimer = Math.max(0.15, c.eatTimer - 0.6);
+      this.recordCozyFlow(1);
       // Petting a happy dining cat drops a bonus coin into the Tip Jar!
-      this.tipJarCoins = Math.min(this.getTipJarCap(), this.tipJarCoins + Math.max(2, Math.round(3 * this.getCoinMultiplier())));
+      this.tipJarCoins = Math.min(
+        this.getTipJarCap(),
+        this.tipJarCoins + Math.max(2, Math.round(3 * this.getCoinMultiplier() * this.getTipRateMultiplier()))
+      );
       this.pushEffect({ kind: 'heart', scene: 'bistro', x: c.x, y: c.y - 26, age: 0, duration: 0.8 });
       this._recordQuestProgress('pet_friends', 1);
       this.emit('catPurr', { customerId });
@@ -965,7 +1112,7 @@ export class GameEngine {
     return true;
   }
 
-  // --- Upgrades, Wardrobe & Crate Orders ---
+  // --- Upgrades, Decor, Menu Synergies, Seasonal Prestige & Crate Orders ---
 
   upgradeOrUnlockStation(stationId) {
     const st = this.stations.find((s) => s.id === stationId);
@@ -1015,7 +1162,8 @@ export class GameEngine {
       if (this.waiters.length < this.waiterLevel + 1) {
         const idx = this.waiters.length;
         const breed = CAT_BREEDS[(idx + 2) % 6].id;
-        this.waiters.push(this._createWaiter(idx, breed, 130 + idx * 55, 496));
+        const homeX = WAITER_HOME_XS[idx] ?? 110 + idx * 55;
+        this.waiters.push(this._createWaiter(idx, breed, homeX, 496));
       }
       this.emit('helperUpgraded', { helperId, level: this.waiterLevel });
     } else if (helperId === 'tip_jar') {
@@ -1044,6 +1192,199 @@ export class GameEngine {
     this.equippedHat = hatId;
     this.emit('hatUnlocked', { hatId });
     return true;
+  }
+
+  buyDecor(decorId) {
+    const item = DECOR_ITEMS.find((d) => d.id === decorId);
+    if (!item || this.unlockedDecor.includes(decorId)) return false;
+    if (this.coins < item.costCoins) return false;
+    this.coins -= item.costCoins;
+    this.unlockedDecor.push(decorId);
+    this.addXp(30);
+    this.emit('decorUnlocked', { decorId, item });
+    return true;
+  }
+
+  toggleFeaturedRecipe(recipeId) {
+    const availIds = this.getAvailableRecipes().map((r) => r.id);
+    if (!availIds.includes(recipeId)) return false;
+    const idx = this.featuredMenu.indexOf(recipeId);
+    if (idx !== -1) {
+      this.featuredMenu.splice(idx, 1);
+    } else {
+      if (this.featuredMenu.length >= 3) {
+        this.featuredMenu.shift();
+      }
+      this.featuredMenu.push(recipeId);
+    }
+    this.emit('menuUpdated', { featuredMenu: [...this.featuredMenu], synergy: this.getMenuSynergy() });
+    return true;
+  }
+
+  autoOptimizeMenu() {
+    const avail = this.getAvailableRecipes();
+    if (avail.length <= 3) {
+      this.featuredMenu = avail.map((r) => r.id);
+      this.emit('menuUpdated', { featuredMenu: [...this.featuredMenu], synergy: this.getMenuSynergy() });
+      return [...this.featuredMenu];
+    }
+
+    let bestCombo = avail.slice(0, 3).map((r) => r.id);
+    let bestScore = -1;
+    for (let i = 0; i < avail.length; i++) {
+      for (let j = i + 1; j < avail.length; j++) {
+        for (let k = j + 1; k < avail.length; k++) {
+          const trio = [avail[i].id, avail[j].id, avail[k].id];
+          const syn = evaluateMenuSynergy(trio);
+          const avgPrice = (avail[i].basePrice + avail[j].basePrice + avail[k].basePrice) / 300;
+          const score = syn.coinBonus * 4 + syn.speedBonus * 2 + syn.tipBonus * 1.5 + syn.vipBonus * 2 + avgPrice;
+          if (score > bestScore) {
+            bestScore = score;
+            bestCombo = trio;
+          }
+        }
+      }
+    }
+    this.featuredMenu = bestCombo;
+    this.emit('menuUpdated', { featuredMenu: [...this.featuredMenu], synergy: this.getMenuSynergy() });
+    return [...this.featuredMenu];
+  }
+
+  canPrestige() {
+    return this.level >= 5;
+  }
+
+  getPendingAcorns() {
+    if (!this.canPrestige()) return 0;
+    return Math.max(
+      2,
+      Math.floor((Math.max(5, this.level) - 3) * 1.5 + this.totalDishesServed / 18 + (this.tablesUnlocked - 1))
+    );
+  }
+
+  getPrestigePerkCost(perkId) {
+    const def = PRESTIGE_PERKS.find((p) => p.id === perkId);
+    if (!def) return null;
+    const cur = this.prestigePerks[perkId] || 0;
+    if (cur >= def.maxLevel) return null;
+    return def.baseCost + cur;
+  }
+
+  buyPrestigePerk(perkId) {
+    const cost = this.getPrestigePerkCost(perkId);
+    if (cost === null || this.acorns < cost) return false;
+    this.acorns -= cost;
+    this.prestigePerks[perkId] = (this.prestigePerks[perkId] || 0) + 1;
+    this.emit('prestigePerkBought', { perkId, level: this.prestigePerks[perkId] });
+    return true;
+  }
+
+  performSeasonalPrestige() {
+    if (!this.canPrestige()) return null;
+    const earnedAcorns = this.getPendingAcorns();
+
+    // Preserve permanent collections, cosmetics, decor, mastery, and prestige meta-state!
+    const kept = {
+      ambiance: this.ambiance,
+      gems: this.gems,
+      unlockedHats: [...this.unlockedHats],
+      equippedHat: this.equippedHat,
+      unlockedDecor: [...this.unlockedDecor],
+      catVisits: { ...this.catVisits },
+      claimedCatMilestones: { ...this.claimedCatMilestones },
+      recipeServed: { ...this.recipeServed },
+      claimedRecipeStars: { ...this.claimedRecipeStars },
+      seasonIndex: (this.seasonIndex + 1) % SEASONS.length,
+      prestigeCount: this.prestigeCount + 1,
+      acorns: this.acorns + earnedAcorns,
+      prestigePerks: { ...this.prestigePerks },
+      questsCompleted: this.questsCompleted,
+      cratesCompleted: this.cratesCompleted,
+      wokGamesPlayed: this.wokGamesPlayed,
+    };
+
+    this.reset();
+
+    this.ambiance = kept.ambiance;
+    this.gems = kept.gems;
+    this.unlockedHats = kept.unlockedHats;
+    this.equippedHat = kept.equippedHat;
+    this.unlockedDecor = kept.unlockedDecor;
+    this.catVisits = kept.catVisits;
+    this.claimedCatMilestones = kept.claimedCatMilestones;
+    this.recipeServed = kept.recipeServed;
+    this.claimedRecipeStars = kept.claimedRecipeStars;
+    this.seasonIndex = kept.seasonIndex;
+    this.prestigeCount = kept.prestigeCount;
+    this.acorns = kept.acorns;
+    this.prestigePerks = kept.prestigePerks;
+    this.questsCompleted = kept.questsCompleted;
+    this.cratesCompleted = kept.cratesCompleted;
+    this.wokGamesPlayed = kept.wokGamesPlayed;
+    this.tutorialStep = 2;
+
+    // Apply Grand Opening Nest Egg starting coin bonus!
+    this.coins = 65 + (this.prestigePerks.head_start || 0) * 120;
+
+    const season = this.getCurrentSeason();
+    this.emit('seasonalPrestige', {
+      earnedAcorns,
+      totalAcorns: this.acorns,
+      season,
+      prestigeCount: this.prestigeCount,
+    });
+    return { earnedAcorns, season, prestigeCount: this.prestigeCount };
+  }
+
+  collectWelcomeBack() {
+    const wb = this.pendingWelcomeBack;
+    this.pendingWelcomeBack = null;
+    return wb;
+  }
+
+  // --- Subtle "Next Goal" Guidance Pill ---
+
+  getNextGoal() {
+    if (this.boostCharge >= 100 && this.boostTimer <= 0) {
+      return { icon: '✨', text: 'Happy Hour x2 is ready! Tap x2 below', action: 'boost' };
+    }
+    const readyQ = this.getClaimableQuestCount();
+    if (readyQ > 0) {
+      return { icon: '🎁', text: `${readyQ} Cozy Quest reward${readyQ > 1 ? 's' : ''} ready to claim!`, action: 'drawer', sheet: 'quests', subTab: 'quests' };
+    }
+    const albumClaims = this.getClaimableAlbumCount();
+    if (albumClaims > 0) {
+      return { icon: '📖', text: `${albumClaims} Album Gem reward${albumClaims > 1 ? 's' : ''} ready!`, action: 'drawer', sheet: 'album', subTab: 'cats' };
+    }
+    const readyCrates = this.crateOrders.filter((c) => this.canFulfillCrate(c.id)).length;
+    if (readyCrates > 0) {
+      return { icon: '🚚', text: `${readyCrates} Neighbor Crate ready to ship!`, action: 'drawer', sheet: 'quests', subTab: 'crates' };
+    }
+    const nextLockedStation = this.stations.find((s) => !s.unlocked);
+    if (nextLockedStation) {
+      const def = STATIONS.find((s) => s.id === nextLockedStation.id);
+      const cost = this.getStationUpgradeCost(nextLockedStation.id);
+      if (this.coins >= cost) {
+        return { icon: '🍳', text: `Unlock ${def.shortName} now!`, action: 'drawer', sheet: 'upgrades', subTab: 'stations' };
+      }
+      return { icon: '🍳', text: `Next: Unlock ${def.shortName} (${cost} 🐾)`, action: 'drawer', sheet: 'upgrades', subTab: 'stations' };
+    }
+    const nextDecor = DECOR_ITEMS.find((d) => !this.unlockedDecor.includes(d.id) && this.coins >= d.costCoins);
+    if (nextDecor) {
+      return { icon: nextDecor.emoji, text: `Decorate with ${nextDecor.name}!`, action: 'drawer', sheet: 'upgrades', subTab: 'decor' };
+    }
+    if (this.canPrestige()) {
+      return { icon: '🌰', text: `Host Seasonal Grand Opening (+${this.getPendingAcorns()} Acorns)!`, action: 'drawer', sheet: 'album', subTab: 'seasons' };
+    }
+    const ripe = this.getReadyCropCount();
+    if (ripe > 0 && this.activeScene === 'bistro') {
+      return { icon: '🌱', text: `${ripe} fresh crops ripe in Sprout Meadow!`, action: 'scene', scene: 'meadow' };
+    }
+    const availRecs = this.getAvailableRecipes();
+    if (availRecs.length >= 2 && this.featuredMenu.length < Math.min(3, availRecs.length)) {
+      return { icon: '🍽️', text: 'Set Today’s Featured Menu for synergy bonuses!', action: 'drawer', sheet: 'quests', subTab: 'menu' };
+    }
+    return { icon: '✨', text: 'Tap counters to Sizzle Golden Dishes & build Cozy Flow!', action: 'none' };
   }
 
   _buildCrateOrder() {
@@ -1135,8 +1476,8 @@ export class GameEngine {
       st.isFarmFresh = false;
     }
 
-    const speedFactor = 1 + (st.level - 1) * 0.14 + (this.boostTimer > 0 ? 0.45 : 0);
-    st.cookDuration = Math.max(1.2, rec.cookTime / speedFactor);
+    const speedFactor = 1 + (st.level - 1) * 0.14 + this.getCookSpeedBonus() + (this.boostTimer > 0 ? 0.45 : 0);
+    st.cookDuration = Math.max(1.0, rec.cookTime / speedFactor);
     customer.state = 'cooking';
     return true;
   }
@@ -1160,38 +1501,69 @@ export class GameEngine {
       isGolden,
       isFarmFresh,
       isVip: customer.isVip,
+      includeCombo: true,
     });
+    const cravingFulfilled = Boolean(customer.isVip && customer.vipCravingTimer > 0);
+    const vipBonusMult = 0.6 + (this.prestigePerks.vip_magnet || 0) * 0.15;
+    const cravingBonusCoins = cravingFulfilled ? Math.round(price * vipBonusMult) : 0;
+
     customer.state = 'eating';
     customer.eatTimer = 2.6;
+    customer.vipCravingTimer = 0;
     customer.servedGolden = isGolden;
     customer.servedFresh = isFarmFresh;
     customer.bounce = 1.0;
 
     // Favorite Dish bonus tip into the Honey-Paw Tip Jar!
-    const tipRate = customer.isFavoriteOrder ? 0.35 : 0.15;
+    const tipRate = (customer.isFavoriteOrder ? 0.35 : 0.15) * this.getTipRateMultiplier();
     const tipAdded = Math.max(2, Math.round(price * tipRate));
     this.tipJarCoins = Math.min(this.getTipJarCap(), this.tipJarCoins + tipAdded);
 
-    const label = isGolden
-      ? `+${price} ✨`
-      : customer.isFavoriteOrder
-        ? `+${price} 💕`
-        : isFarmFresh
-          ? `+${price} 🌱`
-          : `+${price}`;
+    const totalPayout = price + cravingBonusCoins;
+    const label = cravingFulfilled
+      ? `👑 +${totalPayout}`
+      : isGolden
+        ? `+${price} ✨`
+        : customer.isFavoriteOrder
+          ? `+${price} 💕`
+          : isFarmFresh
+            ? `+${price} 🌱`
+            : `+${price}`;
 
-    this.addCoins(price, customer.x, customer.y - 26, 'bistro', label);
+    this.addCoins(totalPayout, customer.x, customer.y - 26, 'bistro', label);
+    const arcCount = isGolden || customer.isVip ? 4 : 2;
+    for (let i = 0; i < arcCount; i++) {
+      this.pushEffect({
+        kind: 'coin_arc',
+        scene: 'bistro',
+        x: customer.x,
+        y: customer.y - 12,
+        vx: (i - (arcCount - 1) / 2) * 32,
+        vy: -70 - (i % 2) * 16,
+        age: 0,
+        duration: 0.68,
+      });
+    }
     if (customer.isVip) {
-      this.gems += 1;
+      const gemGain = cravingFulfilled ? 2 : 1;
+      this.gems += gemGain;
       this.pushEffect({
         kind: 'coin_float',
         scene: 'bistro',
         x: customer.x + 18,
         y: customer.y - 44,
-        text: '+1 💎',
+        text: cravingFulfilled ? `👑 +${gemGain} 💎` : '+1 💎',
         age: 0,
-        duration: 1.25,
+        duration: 1.35,
       });
+      if (cravingFulfilled) {
+        this.boostCharge = Math.min(100, this.boostCharge + 15);
+        this.emit('vipCravingFulfilled', {
+          breedId: customer.breedId,
+          bonusCoins: cravingBonusCoins,
+          gems: gemGain,
+        });
+      }
     }
 
     if (newMastery > prevMastery) {
@@ -1206,10 +1578,11 @@ export class GameEngine {
     this.emit('dishServed', {
       recipeId: customer.recipeId,
       breedId: customer.breedId,
-      price,
+      price: totalPayout,
       isGolden,
       isFarmFresh,
       isVip: customer.isVip,
+      cravingFulfilled,
       isFavorite: customer.isFavoriteOrder,
     });
   }
@@ -1224,8 +1597,24 @@ export class GameEngine {
     if (this.wokCooldown > 0) this.wokCooldown = Math.max(0, this.wokCooldown - dt);
     if (this.tipJarBounce > 0) this.tipJarBounce = Math.max(0, this.tipJarBounce - dt * 3.5);
 
+    // Gentle, stress-free Cozy Flow decay
+    if (this.comboCount > 0) {
+      if (this.comboTimer > 0) {
+        this.comboTimer = Math.max(0, this.comboTimer - dt);
+      } else {
+        this.comboDecayTick += dt;
+        if (this.comboDecayTick >= 2.2) {
+          this.comboDecayTick = 0;
+          this.comboCount = Math.max(0, this.comboCount - 1);
+        }
+      }
+    }
+
     // Passive Honey-Paw Tip Jar accumulation
-    const passiveTipPerSec = (0.55 + this.tipJarLevel * 0.55 + this.tablesUnlocked * 0.2) * this.getCoinMultiplier();
+    const passiveTipPerSec =
+      (0.55 + this.tipJarLevel * 0.55 + this.tablesUnlocked * 0.2) *
+      this.getCoinMultiplier() *
+      this.getTipRateMultiplier();
     this.tipJarCoins = Math.min(this.getTipJarCap(), this.tipJarCoins + passiveTipPerSec * dt);
 
     this._tickFarm(dt);
@@ -1298,7 +1687,7 @@ export class GameEngine {
           const pos = this.getPlotWorldPos(ripe);
           buddy.targetX = pos.x;
           buddy.targetY = pos.y + 8;
-          this.interactPlot(ripe.id, { preferAction: 'harvest' });
+          this.interactPlot(ripe.id, { preferAction: 'harvest', fromHelper: true });
           buddy.bounce = 0.85;
           return;
         }
@@ -1308,7 +1697,7 @@ export class GameEngine {
         const pos = this.getPlotWorldPos(dry);
         buddy.targetX = pos.x;
         buddy.targetY = pos.y + 8;
-        this.interactPlot(dry.id, { preferAction: 'water' });
+        this.interactPlot(dry.id, { preferAction: 'water', fromHelper: true });
         buddy.bounce = 0.7;
         return;
       }
@@ -1326,7 +1715,7 @@ export class GameEngine {
           empty.cropId = lowest;
           empty.progress = 0.05;
           empty.watered = false;
-          empty.golden = this.rng() < 0.06;
+          empty.golden = this.rng() < 0.06 + this.getDecorBonuses().goldenChanceBonus;
           empty.bounce = 0.75;
           buddy.bounce = 0.7;
           return;
@@ -1370,6 +1759,10 @@ export class GameEngine {
     for (let i = this.customers.length - 1; i >= 0; i--) {
       const c = this.customers[i];
       if (c.bounce > 0) c.bounce = Math.max(0, c.bounce - dt * 3.5);
+      // Optional VIP Craving bonus timer (never makes them angry or leave when it expires!)
+      if (c.isVip && (c.state === 'waiting' || c.state === 'cooking') && c.vipCravingTimer > 0) {
+        c.vipCravingTimer = Math.max(0, c.vipCravingTimer - dt);
+      }
       if (c.state === 'walking_in' || c.state === 'leaving') {
         const dx = c.targetX - c.x;
         const dy = c.targetY - c.y;
@@ -1483,43 +1876,75 @@ export class GameEngine {
     }
   }
 
-  // --- Offline Idle Earnings & Farm Catch-up ---
+  // --- Fair Offline Idle Earnings & Sprout Helper Catch-up ---
 
   applyOfflineProgress(elapsedSecRaw) {
-    const elapsedSec = Math.min(28800, Math.max(0, Number(elapsedSecRaw) || 0)); // cap at 8 hours
+    const offlineLv = this.prestigePerks.offline_mastery || 0;
+    const maxCapSec = 28800 + offlineLv * 7200; // 8h base + 2h per Cozy Night Shift level
+    const elapsedSec = Math.min(maxCapSec, Math.max(0, Number(elapsedSecRaw) || 0));
     if (elapsedSec < 15) return null;
 
-    // 1. Advance planted crops
+    // 1. Advance planted crops honoring hats, decor, season & prestige growth bonuses!
+    const growthMult = this.getGrowthMultiplier();
     let cropsRipened = 0;
     for (const p of this.plots) {
       if (p.bedIdx >= this.bedsUnlocked || !p.cropId || p.progress >= 1) continue;
       const crop = CROPS[p.cropId];
       const waterBonus = p.watered ? 1.85 : 1.0;
-      p.progress = Math.min(1, p.progress + (elapsedSec * waterBonus) / crop.growTime);
+      p.progress = Math.min(1, p.progress + (elapsedSec * growthMult * waterBonus) / crop.growTime);
       if (p.progress >= 1) cropsRipened++;
     }
 
-    // 2. Idle bistro earnings + fill Tip Jar
+    // 2. Sprout Helper offline harvest catch-up into pantry!
+    let cropsHarvestedOffline = 0;
+    const helperPower = (this.helpers.pip.level || 0) + (this.helpers.mochi_sprout.level || 0) * 1.6;
+    if (helperPower > 0 && elapsedSec >= 60) {
+      const unlocked = this.getUnlockedCrops();
+      const cycles = Math.min(36, Math.floor((elapsedSec / 45) * (0.45 + helperPower * 0.18)));
+      if (cycles > 0 && unlocked.length > 0) {
+        const yieldPer = 2 + (this.helpers.mochi_sprout.level >= 2 ? 1 : 0);
+        for (let i = 0; i < cycles; i++) {
+          const cid = unlocked[i % unlocked.length];
+          this.pantry[cid] = (this.pantry[cid] || 0) + yieldPer;
+          cropsHarvestedOffline += yieldPer;
+        }
+        this.totalCropsHarvested += cropsHarvestedOffline;
+      }
+    }
+
+    // 3. Fair idle bistro earnings + fill Tip Jar
     const unlockedStationCount = this.stations.filter((s) => s.unlocked).length;
-    const ratePerSec = (1.1 + unlockedStationCount * 0.85 + this.tablesUnlocked * 0.35) * this.getCoinMultiplier();
-    const idleCoins = Math.max(5, Math.round(elapsedSec * ratePerSec * 0.35));
+    const avgStationLv =
+      this.stations.filter((s) => s.unlocked).reduce((acc, s) => acc + s.level, 0) / Math.max(1, unlockedStationCount);
+    const offlineMult = 1 + offlineLv * 0.25;
+    const ratePerSec =
+      (1.25 + unlockedStationCount * 0.9 * (1 + (avgStationLv - 1) * 0.25) + this.tablesUnlocked * 0.4 + this.waiterLevel * 0.25) *
+      this.getCoinMultiplier() *
+      offlineMult;
+    const idleCoins = Math.max(8, Math.round(elapsedSec * ratePerSec * 0.42));
     this.coins += idleCoins;
-    this.tipJarCoins = Math.min(this.getTipJarCap(), this.tipJarCoins + Math.round(idleCoins * 0.4));
+
+    const tipBefore = this.tipJarCoins;
+    const tipGain = Math.round(idleCoins * 0.35 * this.getTipRateMultiplier());
+    this.tipJarCoins = Math.min(this.getTipJarCap(), this.tipJarCoins + tipGain);
+    const tipJarAdded = Math.max(0, Math.round(this.tipJarCoins - tipBefore));
 
     const summary = {
       elapsedSec: Math.round(elapsedSec),
       coinsEarned: idleCoins,
+      tipJarAdded,
       cropsRipened,
+      cropsHarvestedOffline,
     };
     this.pendingWelcomeBack = summary;
     return summary;
   }
 
-  // --- Save / Load Serialization (Supports v1 and v2 seamlessly!) ---
+  // --- Save / Load Serialization (Supports v1, v2, and v3 seamlessly!) ---
 
   serialize() {
     return {
-      v: 2,
+      v: 3,
       savedAt: Date.now(),
       ambiance: this.ambiance,
       coins: this.coins,
@@ -1539,6 +1964,12 @@ export class GameEngine {
       waiterLevel: this.waiterLevel,
       unlockedHats: [...this.unlockedHats],
       equippedHat: this.equippedHat,
+      unlockedDecor: [...this.unlockedDecor],
+      featuredMenu: [...this.featuredMenu],
+      seasonIndex: this.seasonIndex,
+      prestigeCount: this.prestigeCount,
+      acorns: this.acorns,
+      prestigePerks: { ...this.prestigePerks },
       catVisits: { ...this.catVisits },
       claimedCatMilestones: { ...this.claimedCatMilestones },
       recipeServed: { ...this.recipeServed },
@@ -1569,7 +2000,7 @@ export class GameEngine {
   }
 
   hydrate(data, { now = Date.now() } = {}) {
-    if (!data || (data.v !== 1 && data.v !== 2)) return false;
+    if (!data || (data.v !== 1 && data.v !== 2 && data.v !== 3)) return false;
 
     if (data.ambiance && AMBIANCE_MODES.some((m) => m.id === data.ambiance)) {
       this.ambiance = data.ambiance;
@@ -1598,13 +2029,33 @@ export class GameEngine {
     this.waiterLevel = Math.max(1, Number(data.waiterLevel) || 1);
     while (this.waiters.length < this.waiterLevel + 1) {
       const idx = this.waiters.length;
-      this.waiters.push(this._createWaiter(idx, CAT_BREEDS[(idx + 2) % 6].id, 130 + idx * 55, 496));
+      const homeX = WAITER_HOME_XS[idx] ?? 110 + idx * 55;
+      this.waiters.push(this._createWaiter(idx, CAT_BREEDS[(idx + 2) % 6].id, homeX, 496));
     }
     if (Array.isArray(data.unlockedHats)) {
       this.unlockedHats = Array.from(new Set(['none', 'straw', ...data.unlockedHats]));
     }
     if (data.equippedHat && this.unlockedHats.includes(data.equippedHat)) {
       this.equippedHat = data.equippedHat;
+    }
+
+    if (Array.isArray(data.unlockedDecor)) {
+      const validIds = new Set(DECOR_ITEMS.map((d) => d.id));
+      this.unlockedDecor = Array.from(new Set(data.unlockedDecor.filter((id) => validIds.has(id))));
+    }
+    if (Array.isArray(data.featuredMenu)) {
+      this.featuredMenu = Array.from(new Set(data.featuredMenu.filter((id) => Boolean(RECIPES[id])))).slice(0, 3);
+    }
+    this.seasonIndex = Math.max(0, Number(data.seasonIndex) || 0) % SEASONS.length;
+    this.prestigeCount = Math.max(0, Number(data.prestigeCount) || 0);
+    this.acorns = Math.max(0, Number(data.acorns) || 0);
+    if (data.prestigePerks && typeof data.prestigePerks === 'object') {
+      for (const perk of PRESTIGE_PERKS) {
+        this.prestigePerks[perk.id] = Math.min(
+          perk.maxLevel,
+          Math.max(0, Number(data.prestigePerks[perk.id]) || 0)
+        );
+      }
     }
 
     if (data.catVisits) {

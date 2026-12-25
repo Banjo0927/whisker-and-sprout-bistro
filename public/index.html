@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#F5A897" />
-  <meta name="description" content="Whisker &amp; Sprout: Cozy Farm Bistro — Grow adorable organic veggies with sprout buddies, collect cat friends, and cook farm-fresh meals!" />
+  <meta name="description" content="Whisker &amp; Sprout: Cozy Farm Bistro — Grow adorable organic veggies with sprout buddies, collect cat friends, decorate your bistro, and cook farm-fresh meals!" />
   <title>Whisker &amp; Sprout: Cozy Farm Bistro</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23F7D9CC'/%3E%3Ccircle cx='32' cy='36' r='18' fill='%23FFF7EE' stroke='%235C3D34' stroke-width='3.5'/%3E%3Cpolygon points='17,26 21,12 29,22' fill='%23F5A872' stroke='%235C3D34' stroke-width='3' stroke-linejoin='round'/%3E%3Cpolygon points='47,26 43,12 35,22' fill='%23FFF7EE' stroke='%235C3D34' stroke-width='3' stroke-linejoin='round'/%3E%3Ccircle cx='25' cy='35' r='2.3' fill='%235C3D34'/%3E%3Ccircle cx='39' cy='35' r='2.3' fill='%235C3D34'/%3E%3C/svg%3E" />
   <link rel="manifest" href="/manifest.json" />
-  <link rel="stylesheet" href="/styles.css?v=3" />
+  <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <div class="stage-bg">
@@ -26,6 +26,10 @@
             <span class="pill-icon gem-badge" aria-hidden="true">💎</span>
             <span class="pill-value" id="hud-gems">12</span>
           </div>
+          <div class="pill acorn-pill hidden" id="hud-acorns-pill" title="Golden Acorns (Seasonal Prestige)">
+            <span class="pill-icon acorn-badge" aria-hidden="true">🌰</span>
+            <span class="pill-value" id="hud-acorns">0</span>
+          </div>
         </div>
 
         <div class="hud-actions">
@@ -38,13 +42,21 @@
         </div>
       </header>
 
-      <!-- Scene Banner & Quick Context Bar -->
+      <!-- Scene Banner & Quick Pantry Strip -->
       <div class="scene-strip">
         <div class="scene-badge" id="scene-badge">🍽️ Whisker Bistro</div>
         <div class="pantry-preview" id="pantry-strip" aria-label="Fresh Harvest Pantry"></div>
       </div>
 
-      <!-- Meadow Seed Selector & Quick Actions (Clean docked bar above canvas in Meadow Scene) -->
+      <!-- Subtle Non-Blocking "Next Goal" Guidance Pill -->
+      <div class="goal-bar" id="goal-bar">
+        <button type="button" class="goal-pill" id="btn-next-goal">
+          <span class="goal-icon" id="goal-icon">✨</span>
+          <span class="goal-text" id="goal-text">Tap counters to Sizzle Golden Dishes!</span>
+        </button>
+      </div>
+
+      <!-- Meadow Seed Selector & Quick Actions -->
       <div class="meadow-dock hidden" id="meadow-dock" role="toolbar" aria-label="Seed Selector">
         <div class="seed-row" id="seed-row"></div>
         <div class="meadow-quick-row">
@@ -54,34 +66,35 @@
         </div>
       </div>
 
-      <!-- Interactive HiDPI Canvas World -->
+      <!-- Interactive HiDPI Canvas World (zero overlapping floating buttons!) -->
       <section class="canvas-wrap" aria-label="Interactive Game World">
         <canvas id="game-canvas"></canvas>
-
-        <!-- Floating Chef's Wok Toss Mini-Game Button (Above Boost when ready!) -->
-        <button type="button" class="floating-wok" id="btn-wok" aria-label="Play Chef's Wok Toss Mini-Game" title="Chef's Wok Toss Mini-Game!">
-          <span aria-hidden="true">🍳</span>
-          <span class="wok-tag" id="wok-tag">TOSS!</span>
-        </button>
-
-        <!-- Floating Happy Hour x2 Boost Button (Bottom-Left) -->
-        <button type="button" class="floating-boost" id="btn-boost" aria-label="Happy Hour x2 Coin Boost">
-          <span class="boost-ring" id="boost-ring"></span>
-          <span class="boost-inner">
-            <span class="boost-top" id="boost-label">x2</span>
-            <span class="boost-sub" id="boost-sub">55%</span>
-          </span>
-        </button>
-
-        <!-- Floating Delivery Truck Crate Button (Bottom-Right) -->
-        <button type="button" class="floating-truck" id="btn-truck" aria-label="Open Delivery Truck Orders" title="Neighbor Delivery Crates">
-          <span class="truck-emoji" aria-hidden="true">🚚</span>
-          <span class="truck-badge hidden" id="truck-ready-badge">!</span>
-        </button>
 
         <!-- Toast Celebration Banner -->
         <div class="toast-banner hidden" id="toast-banner" role="status" aria-live="polite"></div>
       </section>
+
+      <!-- Slim Action Bar (Cleanly below canvas so props & counters are never obscured!) -->
+      <div class="action-bar" role="toolbar" aria-label="Quick Bistro Actions">
+        <button type="button" class="action-chip boost-chip" id="btn-boost" aria-label="Happy Hour x2 Coin Boost">
+          <span class="chip-emoji" aria-hidden="true">✨</span>
+          <span id="boost-label">x2</span>
+          <span class="chip-sub" id="boost-sub">55%</span>
+        </button>
+        <button type="button" class="action-chip wok-chip" id="btn-wok" aria-label="Play Chef's Wok Toss Mini-Game">
+          <span class="chip-emoji" aria-hidden="true">🍳</span>
+          <span id="wok-tag">Wok!</span>
+        </button>
+        <button type="button" class="action-chip menu-chip" id="btn-menu-quick" aria-label="Open Today's Featured Menu Synergies">
+          <span class="chip-emoji" aria-hidden="true">🍽️</span>
+          <span id="menu-tag">Menu</span>
+        </button>
+        <button type="button" class="action-chip truck-chip" id="btn-truck" aria-label="Open Delivery Truck Orders">
+          <span class="chip-emoji" aria-hidden="true">🚚</span>
+          <span>Crates</span>
+          <span class="chip-badge hidden" id="truck-ready-badge">1</span>
+        </button>
+      </div>
 
       <!-- Golden Star Level Progress Strip -->
       <div class="xp-bar-row" aria-label="Bistro Star Progress">
@@ -91,7 +104,7 @@
         </div>
       </div>
 
-      <!-- Bottom Chunky Navigation Bar (Always clickable above drawers for 1-tap switching!) -->
+      <!-- Bottom Chunky Navigation Bar (5 clean tabs, always clickable above drawers!) -->
       <nav class="bottom-nav" aria-label="Game Navigation">
         <button type="button" class="nav-btn active" id="nav-bistro" data-tab="bistro">
           <span class="nav-icon">🍽️</span>
@@ -129,9 +142,20 @@
         <div class="sheet-tabs hidden" id="sheet-tabs" role="tablist"></div>
         <div class="sheet-body" id="sheet-body"></div>
       </section>
+
+      <!-- "While You Were Away" Cozy Offline Catch-up Modal -->
+      <div class="modal-backdrop hidden" id="welcome-modal" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+        <div class="welcome-card">
+          <div class="welcome-emoji" aria-hidden="true">🌙🐾</div>
+          <h2 id="welcome-title">While You Were Away</h2>
+          <p class="welcome-sub" id="welcome-time-label">Your kitties kept the bistro warm and bustling!</p>
+          <div class="welcome-stats" id="welcome-stats"></div>
+          <button type="button" class="action-btn welcome-btn" id="btn-welcome-collect">Collect &amp; Play! 🐾</button>
+        </div>
+      </div>
     </main>
   </div>
 
-  <script type="module" src="/js/main.js?v=3"></script>
+  <script type="module" src="/js/main.js"></script>
 </body>
 </html>

@@ -243,3 +243,144 @@ test('14. formatNumber formats cozy currency cleanly', () => {
   assert.equal(formatNumber(28090), '28.1k');
   assert.equal(formatNumber(1500000), '1.50M');
 });
+
+test('15. Visible Decor Shop unlocks props and boosts coins, growth, tips, and cook speed', () => {
+  const engine = new GameEngine({ rng: createDeterministicRng() });
+  const baseCoinMult = engine.getCoinMultiplier();
+  const baseGrowthMult = engine.getGrowthMultiplier();
+  const baseTipMult = engine.getTipRateMultiplier();
+
+  engine.coins = 1000;
+  assert.equal(engine.buyDecor('woven_rug'), true);
+  assert.equal(engine.buyDecor('woven_rug'), false, 'Cannot buy same decor twice');
+  assert.equal(engine.buyDecor('garden_fountain'), true);
+  assert.equal(engine.buyDecor('fairy_lights'), true);
+
+  assert.ok(engine.getCoinMultiplier() > baseCoinMult, 'Woven rug should boost coin multiplier');
+  assert.ok(engine.getGrowthMultiplier() > baseGrowthMult, 'Garden fountain should boost growth multiplier');
+  assert.ok(engine.getTipRateMultiplier() > baseTipMult, 'Fairy lights should boost tip rate multiplier');
+});
+
+test('16. Today Featured Menu Synergies & Auto-Best boost dish coins and speed', () => {
+  const engine = new GameEngine({ rng: createDeterministicRng() });
+  engine.level = 3;
+  for (const st of engine.stations) st.unlocked = true;
+
+  const baseCoinMult = engine.getCoinMultiplier();
+  const best = engine.autoOptimizeMenu();
+  assert.equal(best.length, 3);
+  const syn = engine.getMenuSynergy();
+  assert.ok(syn.activeSynergies.length >= 2, 'Auto-Best should activate Chef Tasting Trio + at least one flavor synergy');
+  assert.ok(engine.getCoinMultiplier() > baseCoinMult, 'Active synergies should raise coin multiplier');
+
+  // Toggle off and back on cleanly
+  const firstId = best[0];
+  assert.equal(engine.toggleFeaturedRecipe(firstId), true);
+  assert.equal(engine.featuredMenu.includes(firstId), false);
+  assert.equal(engine.toggleFeaturedRecipe(firstId), true);
+  assert.equal(engine.featuredMenu.includes(firstId), true);
+});
+
+test('17. Cozy Flow Combo scales smoothly up to 3.0x and decays gently with zero harsh cliff', () => {
+  const engine = new GameEngine({ rng: createDeterministicRng() });
+  assert.equal(engine.getComboMultiplier(), 1);
+
+  for (let i = 0; i < 6; i++) engine.recordCozyFlow(1);
+  assert.ok(engine.getComboMultiplier() > 1.3);
+  const peakCount = engine.comboCount;
+
+  // Let comboTimer (9s) expire plus one decay step (2.2s)
+  for (let i = 0; i < 50; i++) engine.tick(0.25);
+  assert.ok(engine.comboCount < peakCount, 'Combo should gently step down after timer expires');
+  assert.ok(engine.comboCount > 0, 'Combo should decay gently by steps, not cliff to 0 instantly');
+});
+
+test('18. VIP Special Cravings award bonus coins + 2 gems when timely, and zero penalty when expired', () => {
+  const engine = new GameEngine({ rng: createDeterministicRng() });
+  const vip = engine.customers[0];
+  vip.isVip = true;
+  vip.vipCravingTimer = 18;
+  vip.vipCravingMax = 22;
+
+  const gemsBefore = engine.gems;
+  const coinsBefore = engine.coins;
+  engine._completeServing(vip, { isGolden: false, isFarmFresh: true });
+  assert.equal(engine.gems, gemsBefore + 2, 'Timely VIP Craving should award 2 Star Gems');
+  assert.ok(engine.coins > coinsBefore + 40);
+
+  // Expired VIP Craving still pays normal VIP reward (+1 gem) with zero penalty!
+  const vip2 = engine.customers[1];
+  vip2.isVip = true;
+  vip2.vipCravingTimer = 0;
+  vip2.vipCravingMax = 22;
+  const gemsBefore2 = engine.gems;
+  engine._completeServing(vip2, { isGolden: false, isFarmFresh: false });
+  assert.equal(engine.gems, gemsBefore2 + 1);
+});
+
+test('19. Seasonal Grand Opening Prestige preserves collections/decor/hats, rotates season, and funds Acorn perks', () => {
+  const engine = new GameEngine({ rng: createDeterministicRng() });
+  assert.equal(engine.canPrestige(), false);
+
+  engine.coins = 600;
+  engine.gems = 40;
+  engine.buyDecor('woven_rug');
+  engine.buyOrEquipHat('toque');
+  engine.catVisits.calico = 7;
+  engine.recipeServed.carrot_juice = 15;
+  engine.level = 5;
+
+  assert.equal(engine.canPrestige(), true);
+  const pending = engine.getPendingAcorns();
+  assert.ok(pending >= 2);
+
+  const res = engine.performSeasonalPrestige();
+  assert.ok(res);
+  assert.equal(engine.prestigeCount, 1);
+  assert.equal(engine.getCurrentSeason().id, 'summer');
+  assert.equal(engine.acorns, pending);
+  assert.equal(engine.level, 1);
+  assert.equal(engine.unlockedDecor.includes('woven_rug'), true, 'Decor must persist across seasons');
+  assert.equal(engine.unlockedHats.includes('toque'), true, 'Hats must persist across seasons');
+  assert.equal(engine.catVisits.calico, 7, 'Cat visits/postcards must persist across seasons');
+  assert.equal(engine.recipeServed.carrot_juice, 15, 'Recipe mastery must persist across seasons');
+
+  // Buy a permanent Golden Acorn perk
+  const multBefore = engine.getCoinMultiplier();
+  assert.equal(engine.buyPrestigePerk('golden_touch'), true);
+  assert.ok(engine.getCoinMultiplier() > multBefore);
+});
+
+test('20. Fair offline earnings include Sprout Buddy harvests and v3 save/load round-trips cleanly', () => {
+  const engineA = new GameEngine({ rng: createDeterministicRng() });
+  engineA.coins = 500;
+  engineA.buyDecor('woven_rug');
+  engineA.featuredMenu = ['carrot_juice', 'tomato_salad'];
+  engineA.acorns = 4;
+  engineA.prestigePerks.offline_mastery = 1;
+  engineA.seasonIndex = 2;
+
+  const snap = engineA.serialize();
+  assert.equal(snap.v, 3);
+  snap.savedAt = 2_000_000;
+
+  const engineB = new GameEngine({ rng: createDeterministicRng() });
+  assert.equal(engineB.hydrate(snap, { now: 2_000_000 + 3_600_000 }), true);
+  assert.equal(engineB.unlockedDecor.includes('woven_rug'), true);
+  assert.equal(engineB.acorns, 4);
+  assert.equal(engineB.getCurrentSeason().id, 'autumn');
+  assert.ok(engineB.pendingWelcomeBack);
+  assert.ok(engineB.pendingWelcomeBack.coinsEarned > 0);
+  assert.ok(engineB.pendingWelcomeBack.cropsHarvestedOffline > 0, 'Pip helper should harvest crops offline');
+  assert.ok(engineB.collectWelcomeBack());
+  assert.equal(engineB.pendingWelcomeBack, null);
+});
+
+test('21. Next Goal guidance dynamically reflects current player priorities', () => {
+  const engine = new GameEngine({ rng: createDeterministicRng() });
+  const goal = engine.getNextGoal();
+  assert.ok(goal && goal.icon && goal.text);
+
+  engine.boostCharge = 100;
+  assert.equal(engine.getNextGoal().action, 'boost');
+});

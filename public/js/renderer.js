@@ -31,6 +31,8 @@ import {
   drawLuckyBalloon,
 } from './sprites.js';
 
+export const CANVAS_FONT = "'ui-rounded', 'SF Pro Rounded', 'Fredoka', 'Nunito', system-ui, sans-serif";
+
 export class GameRenderer {
   constructor(canvas, engine) {
     this.canvas = canvas;
@@ -193,12 +195,83 @@ export class GameRenderer {
     // Cozy Day / Sunset / Starry-Night Ambiance Overlay + Fairy Lights / Fireflies!
     this._renderAmbiance(ctx, minX, maxX, spanW);
 
+    // Subtle Seasonal Drifting Accents (petals / sun motes / maple leaves / snowflakes)
+    this._renderSeasonalParticles(ctx);
+
     // Lucky Paw Gift Balloon floats above ambiance tint so it pops visually!
     if (eng.balloon) {
       drawLuckyBalloon(ctx, eng.balloon.x, eng.balloon.y, eng.time);
     }
 
+    // Cozy Flow Combo Pill (top-right of canvas when active!)
+    if (eng.comboCount >= 2) {
+      this._renderCozyFlowBadge(ctx);
+    }
+
     this._renderEffects(ctx);
+    ctx.restore();
+  }
+
+  _renderSeasonalParticles(ctx) {
+    const eng = this.engine;
+    const season = eng.getCurrentSeason();
+    ctx.save();
+    for (let i = 0; i < 6; i++) {
+      const driftX = ((i * 77 + eng.time * (10 + (i % 3) * 4)) % (WORLD_W + 40)) - 20;
+      const driftY = ((i * 113 + eng.time * (14 + (i % 2) * 5)) % (WORLD_H - 120)) + 20;
+      const sway = Math.sin(eng.time * 2 + i * 1.3) * 8;
+      const x = driftX + sway;
+      const y = driftY;
+      ctx.globalAlpha = 0.55;
+      if (season.id === 'spring') {
+        ctx.fillStyle = '#FFB7D5';
+        ctx.beginPath();
+        ctx.ellipse(x, y, 4.2, 2.4, eng.time + i, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (season.id === 'summer') {
+        ctx.fillStyle = '#FFF3A6';
+        ctx.beginPath();
+        ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (season.id === 'autumn') {
+        ctx.fillStyle = i % 2 === 0 ? '#E88542' : '#E6B24C';
+        ctx.beginPath();
+        ctx.ellipse(x, y, 4.5, 2.8, eng.time * 1.4 + i, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(x, y, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  _renderCozyFlowBadge(ctx) {
+    const eng = this.engine;
+    const mult = eng.getComboMultiplier().toFixed(2);
+    const pct = Math.max(0, Math.min(1, eng.comboTimer / 9.0));
+    const bx = WORLD_W - 64;
+    const by = 28;
+    ctx.save();
+    ctx.fillStyle = 'rgba(255, 247, 207, 0.96)';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.2;
+    roundRectPath(ctx, bx - 52, by - 14, 104, 28, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    // Gentle decay fill bar at bottom of pill
+    ctx.fillStyle = 'rgba(255, 166, 94, 0.35)';
+    roundRectPath(ctx, bx - 44, by + 7, 88 * pct, 4, 2);
+    ctx.fill();
+
+    ctx.fillStyle = INK;
+    ctx.font = `800 11px ${CANVAS_FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`🔥 x${mult} Flow`, bx, by - 1);
     ctx.restore();
   }
 
@@ -206,7 +279,24 @@ export class GameRenderer {
 
   _renderAmbiance(ctx, minX, maxX, spanW) {
     const eng = this.engine;
-    if (eng.ambiance === 'day') return;
+    if (eng.ambiance === 'day') {
+      // Soft diagonal warm morning sunbeams
+      ctx.save();
+      const sway = Math.sin(eng.time * 0.45) * 12;
+      const grad = ctx.createLinearGradient(40 + sway, 0, 260 + sway, 460);
+      grad.addColorStop(0, 'rgba(255, 249, 214, 0.16)');
+      grad.addColorStop(1, 'rgba(255, 249, 214, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(20 + sway, -20);
+      ctx.lineTo(150 + sway, -20);
+      ctx.lineTo(295 + sway, 480);
+      ctx.lineTo(145 + sway, 480);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
 
     ctx.save();
     if (eng.ambiance === 'sunset') {
@@ -381,7 +471,18 @@ export class GameRenderer {
       ctx.stroke();
     });
 
-    // 3b. Honey-Paw Tip Jar Pedestal (top-right inside Bistro!)
+    // 3b. Visible Bistro Decor: Peach Gingham Rug, Warm Fairy Lights, Lo-Fi Vinyl Corner!
+    if (eng.unlockedDecor.includes('woven_rug')) {
+      this._drawBistroRug(ctx, 210, 336);
+    }
+    if (eng.unlockedDecor.includes('fairy_lights')) {
+      this._drawFairyLights(ctx, eng.time);
+    }
+    if (eng.unlockedDecor.includes('vinyl_player')) {
+      this._drawVinylPlayer(ctx, 44, 174, eng.time);
+    }
+
+    // 3c. Honey-Paw Tip Jar Pedestal (top-right inside Bistro!)
     const tipAmt = Math.floor(eng.tipJarCoins);
     drawTipJar(ctx, TIP_JAR_POS.x, TIP_JAR_POS.y, tipAmt, eng.getTipJarCap(), eng.time, eng.tipJarBounce);
     this._drawPropLabel(
@@ -408,7 +509,7 @@ export class GameRenderer {
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.fillStyle = '#7A5649';
-        ctx.font = '700 11px Fredoka, Nunito, sans-serif';
+        ctx.font = `700 11px ${CANVAS_FONT}`;
         ctx.textAlign = 'center';
         ctx.fillText('🪑 + Table', tbl.x, tbl.y + 4);
         ctx.restore();
@@ -456,7 +557,7 @@ export class GameRenderer {
       }
     }
 
-    // Customer speech bubbles (+ tiny pink heart badge if ordering their Favorite Dish!)
+    // Customer speech bubbles (+ tiny pink heart if Favorite Dish, + golden crown timer if VIP Special Craving!)
     for (const c of eng.customers) {
       if (c.state === 'waiting' || c.state === 'cooking') {
         const wave = Math.sin(eng.time * 3.5 + c.patienceWave) * 2;
@@ -464,9 +565,32 @@ export class GameRenderer {
         drawSpeechBubble(ctx, c.x, by, c.recipeId, c.qty, c.state === 'waiting');
         if (c.isFavoriteOrder) {
           ctx.save();
-          ctx.font = '700 10px sans-serif';
+          ctx.font = `700 10px ${CANVAS_FONT}`;
           ctx.textAlign = 'center';
           ctx.fillText('💕', c.x - 15, by - 15);
+          ctx.restore();
+        }
+        if (c.isVip && c.vipCravingTimer > 0 && c.vipCravingMax > 0) {
+          const ratio = c.vipCravingTimer / c.vipCravingMax;
+          ctx.save();
+          ctx.fillStyle = '#FFF7CE';
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.arc(c.x + 17, by - 17, 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.strokeStyle = '#F2A922';
+          ctx.lineWidth = 3;
+          ctx.arc(c.x + 17, by - 17, 7.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+          ctx.stroke();
+
+          ctx.font = `700 9px ${CANVAS_FONT}`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('👑', c.x + 17, by - 16.5);
           ctx.restore();
         }
       }
@@ -481,6 +605,12 @@ export class GameRenderer {
     ctx.moveTo(minX, 514); ctx.lineTo(maxX, 514);
     ctx.stroke();
 
+    // Visible Bistro Decor: Sunlit Monstera Corner plants flanking the kitchen!
+    if (eng.unlockedDecor.includes('potted_monstera')) {
+      this._drawPottedMonstera(ctx, 22, 496, eng.time);
+      this._drawPottedMonstera(ctx, 398, 496, eng.time + 1.4);
+    }
+
     for (const st of eng.stations) {
       this._drawCookingStation(ctx, st);
     }
@@ -492,6 +622,121 @@ export class GameRenderer {
         this._drawTapHint(ctx, lay.x, lay.y - 64, 'Tap to Sizzle! ✨');
       }
     }
+  }
+
+  _drawBistroRug(ctx, x, y) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = '#FCE8D5';
+    ctx.strokeStyle = '#D99E76';
+    ctx.lineWidth = 2.4;
+    roundRectPath(ctx, -68, -42, 136, 84, 18);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(240, 126, 116, 0.25)';
+    ctx.lineWidth = 5;
+    roundRectPath(ctx, -58, -32, 116, 64, 12);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(240, 126, 116, 0.28)';
+    ctx.beginPath();
+    ctx.arc(0, 2, 7, 0, Math.PI * 2);
+    ctx.arc(-9, -6, 3.5, 0, Math.PI * 2);
+    ctx.arc(0, -10, 3.5, 0, Math.PI * 2);
+    ctx.arc(9, -6, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  _drawFairyLights(ctx, time) {
+    ctx.save();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(156, 108);
+    ctx.quadraticCurveTo(210, 124, 264, 108);
+    ctx.stroke();
+    const pts = [
+      [168, 112], [186, 116], [210, 118], [234, 116], [252, 112],
+    ];
+    pts.forEach(([lx, ly], i) => {
+      const pulse = 0.75 + Math.sin(time * 4 + i * 1.1) * 0.25;
+      ctx.fillStyle = `rgba(255, 232, 130, ${0.42 * pulse})`;
+      ctx.beginPath();
+      ctx.arc(lx, ly + 2, 10 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FFF5B8';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(lx, ly + 2, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  _drawPottedMonstera(ctx, x, y, time) {
+    const sway = Math.sin(time * 2.2) * 1.5;
+    ctx.save();
+    ctx.translate(x, y);
+    drawShadow(ctx, 0, 14, 14, 4);
+    ctx.fillStyle = '#C97B5A';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    roundRectPath(ctx, -10, 0, 20, 14, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#6FB566';
+    [
+      [-7 + sway, -8, -0.4],
+      [7 + sway, -7, 0.4],
+      [sway, -14, 0],
+    ].forEach(([lx, ly, rot]) => {
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate(rot);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 8, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    });
+    ctx.restore();
+  }
+
+  _drawVinylPlayer(ctx, x, y, time) {
+    ctx.save();
+    ctx.translate(x, y);
+    drawShadow(ctx, 0, 15, 18, 5);
+    ctx.fillStyle = '#E5B289';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.2;
+    roundRectPath(ctx, -17, -6, 34, 21, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Spinning vinyl record
+    ctx.fillStyle = '#4B3E44';
+    ctx.beginPath();
+    ctx.arc(-2, 4, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FF99C8';
+    ctx.beginPath();
+    ctx.arc(-2, 4, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Floating musical note
+    const noteY = -14 - ((time * 12) % 14);
+    const noteAlpha = 1 - ((time * 12) % 14) / 14;
+    ctx.globalAlpha = noteAlpha;
+    ctx.fillStyle = '#FF6B9D';
+    ctx.font = `800 11px ${CANVAS_FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('♪', 10 + Math.sin(time * 3) * 3, noteY);
+    ctx.restore();
   }
 
   _drawDiningTable(ctx, tbl) {
@@ -558,10 +803,10 @@ export class GameRenderer {
       ctx.setLineDash([]);
 
       ctx.fillStyle = '#6E4C40';
-      ctx.font = '700 11px Fredoka, Nunito, sans-serif';
+      ctx.font = `700 11px ${CANVAS_FONT}`;
       ctx.textAlign = 'center';
       ctx.fillText('🔒 ' + def.shortName, lay.x, lay.y + 18);
-      ctx.font = '700 10px Nunito, sans-serif';
+      ctx.font = `700 10px ${CANVAS_FONT}`;
       ctx.fillStyle = '#C97B2B';
       ctx.fillText(`🪙 ${def.unlockCost}`, lay.x, lay.y + 34);
       ctx.restore();
@@ -588,7 +833,7 @@ export class GameRenderer {
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = '#FFF4E4';
+    ctx.fillStyle = st.isGolden ? '#FFF6C8' : '#FFF4E4';
     roundRectPath(ctx, lay.x - lay.w / 2 + 3, lay.y, lay.w - 6, 26, 7);
     ctx.fill();
     ctx.stroke();
@@ -599,7 +844,7 @@ export class GameRenderer {
     ctx.stroke();
 
     ctx.fillStyle = INK;
-    ctx.font = '700 9.5px Fredoka, Nunito, sans-serif';
+    ctx.font = `700 9.5px ${CANVAS_FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(`${def.shortName} Lv.${st.level}`, lay.x, lay.y + 39.5);
@@ -609,7 +854,21 @@ export class GameRenderer {
       : def.recipes[0];
     drawDishIcon(ctx, previewRecipe, lay.x, lay.y + 13, 0.9, st.isGolden);
 
+    // Animated rising kitchen steam & golden sizzle halo while cooking!
     if (st.activeOrderId) {
+      for (let i = 0; i < 2; i++) {
+        const phase = (eng.time * 1.4 + i * 0.5 + st.slot * 0.3) % 1;
+        const sx = lay.x + (i === 0 ? -9 : 9) + Math.sin(phase * Math.PI * 2) * 3;
+        const sy = lay.y + 2 - phase * 18;
+        ctx.save();
+        ctx.globalAlpha = (1 - phase) * 0.55;
+        ctx.fillStyle = st.isGolden ? '#FFE066' : '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(sx, sy, 3.2 + phase * 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
       drawPieTimer(ctx, lay.x, lay.y - 48, st.cookProgress, st.isGolden);
 
       if (st.isFarmFresh) {
@@ -621,7 +880,7 @@ export class GameRenderer {
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = '#FFFFFF';
-        ctx.font = '700 9px Nunito, sans-serif';
+        ctx.font = `700 9px ${CANVAS_FONT}`;
         ctx.fillText('🌱', lay.x + 26, lay.y - 35.5);
       }
     }
@@ -635,7 +894,7 @@ export class GameRenderer {
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = '800 10px Nunito, sans-serif';
+      ctx.font = `800 10px ${CANVAS_FONT}`;
       ctx.fillText('↑', lay.x + lay.w / 2 - 4, lay.y - 1.5);
     }
 
@@ -691,6 +950,14 @@ export class GameRenderer {
 
     drawGardenShed(ctx, 356, 86);
 
+    // Visible Meadow Decor: Blossom Meadow Arch & Froggy Birdbath!
+    if (eng.unlockedDecor.includes('flower_arch')) {
+      this._drawFlowerArch(ctx, 210, 74, eng.time);
+    }
+    if (eng.unlockedDecor.includes('garden_fountain')) {
+      this._drawGardenFountain(ctx, 356, 162, eng.time);
+    }
+
     // Interactive Organic Compost Sack & Shovel prop (top-left, inspired by Image 3!)
     ctx.save();
     ctx.translate(COMPOST_POS.x, COMPOST_POS.y);
@@ -737,7 +1004,7 @@ export class GameRenderer {
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.fillStyle = '#6E4C40';
-        ctx.font = '700 11px Fredoka, Nunito, sans-serif';
+        ctx.font = `700 11px ${CANVAS_FONT}`;
         ctx.textAlign = 'center';
         ctx.fillText('🌱 New Soil Bed', bed.x, bed.y - 2);
         const cost = eng.getNextBedCost();
@@ -863,9 +1130,72 @@ export class GameRenderer {
     }
   }
 
+  _drawFlowerArch(ctx, x, y, time) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.beginPath();
+    ctx.arc(0, 6, 44, Math.PI, 0);
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#7FB96A';
+    ctx.stroke();
+
+    const blooms = [
+      [-36, -12, '#FFB7D5'],
+      [-20, -32, '#FFF2A6'],
+      [0, -38, '#FFB7D5'],
+      [20, -32, '#FFD1A6'],
+      [36, -12, '#FFB7D5'],
+    ];
+    blooms.forEach(([bx, by, col], i) => {
+      const pulse = 1 + Math.sin(time * 3 + i) * 0.1;
+      ctx.fillStyle = col;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(bx, by, 5.5 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  _drawGardenFountain(ctx, x, y, time) {
+    ctx.save();
+    ctx.translate(x, y);
+    drawShadow(ctx, 0, 16, 20, 6);
+    ctx.fillStyle = '#E8DFD5';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.2;
+    roundRectPath(ctx, -7, 0, 14, 15, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 20, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#8ED8F8';
+    ctx.beginPath();
+    ctx.ellipse(0, -1, 15, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Animated sparkling water drops
+    const drop = (time * 2.2) % 1;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(-5, -4 - Math.sin(drop * Math.PI) * 8, 2.2, 0, Math.PI * 2);
+    ctx.arc(5, -4 - Math.sin(((drop + 0.5) % 1) * Math.PI) * 8, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   _drawPropLabel(ctx, x, y, text) {
     ctx.save();
-    ctx.font = '700 10.5px Fredoka, Nunito, sans-serif';
+    ctx.font = `700 10.5px ${CANVAS_FONT}`;
     const w = ctx.measureText(text).width + 16;
     ctx.fillStyle = 'rgba(255, 249, 238, 0.94)';
     ctx.strokeStyle = INK;
@@ -884,7 +1214,7 @@ export class GameRenderer {
     const bob = Math.sin(this.engine.time * 6) * 4;
     ctx.save();
     ctx.translate(x, y + bob);
-    ctx.font = '700 11.5px Fredoka, Nunito, sans-serif';
+    ctx.font = `700 11.5px ${CANVAS_FONT}`;
     const w = ctx.measureText(text).width + 18;
     ctx.fillStyle = '#FFF6C8';
     ctx.strokeStyle = INK;
@@ -936,7 +1266,7 @@ export class GameRenderer {
       }
     }
 
-    ctx.font = '800 9.5px Fredoka, Nunito, sans-serif';
+    ctx.font = `800 9.5px ${CANVAS_FONT}`;
     ctx.textAlign = 'center';
     ctx.fillStyle = INK;
     ctx.fillText('TAP 2x!', 0, 34);
@@ -956,7 +1286,7 @@ export class GameRenderer {
 
       if (fx.kind === 'coin_float' || fx.kind === 'harvest_pop') {
         const y = fx.y - t * 34;
-        ctx.font = '800 14px Fredoka, Nunito, sans-serif';
+        ctx.font = `800 14px ${CANVAS_FONT}`;
         ctx.textAlign = 'center';
         ctx.lineWidth = 3.8;
         ctx.strokeStyle = INK;
@@ -996,6 +1326,30 @@ export class GameRenderer {
           const dist = 6 + t * 20;
           drawStarSparkle(ctx, fx.x + Math.cos(a) * dist, fx.y + Math.sin(a) * dist, 5 * (1 - t * 0.4), fx.color || '#FFE46B');
         }
+      } else if (fx.kind === 'tap_ring') {
+        const radius = 8 + t * 28;
+        ctx.strokeStyle = fx.color || '#FFF7CE';
+        ctx.lineWidth = Math.max(1, 3.2 * (1 - t));
+        ctx.beginPath();
+        ctx.arc(fx.x, fx.y, radius, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (fx.kind === 'coin_arc') {
+        const cx = fx.x + (fx.vx || 0) * fx.age;
+        const cy = fx.y + (fx.vy || -70) * fx.age + 190 * fx.age * fx.age;
+        const spin = Math.abs(Math.cos(fx.age * 14));
+        ctx.translate(cx, cy);
+        ctx.scale(Math.max(0.35, spin), 1);
+        ctx.fillStyle = '#FFD44C';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(0, 0, 5.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#FFF6C8';
+        ctx.beginPath();
+        ctx.arc(-1.5, -1.5, 1.8, 0, Math.PI * 2);
+        ctx.fill();
       }
 
       ctx.restore();

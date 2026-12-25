@@ -138,6 +138,7 @@ export const RECIPES = {
     desc: 'Chilled sweet carrot nectar with a fizzy citrus twist.',
     stationId: 'juicer',
     cropId: 'carrot',
+    tags: ['fresh', 'sweet'],
     basePrice: 24,
     cookTime: 3.4,
     xp: 12,
@@ -150,6 +151,7 @@ export const RECIPES = {
     desc: 'Crisp meadow greens tossed with sun-ripened tomatoes.',
     stationId: 'juicer',
     cropId: 'tomato',
+    tags: ['fresh'],
     basePrice: 36,
     cookTime: 4.0,
     xp: 16,
@@ -162,6 +164,7 @@ export const RECIPES = {
     desc: 'Chewy golden wheat bagel glazed with warm meadow honey.',
     stationId: 'sandwich',
     cropId: 'wheat',
+    tags: ['sweet', 'hearty'],
     basePrice: 54,
     cookTime: 4.4,
     xp: 22,
@@ -174,6 +177,7 @@ export const RECIPES = {
     desc: 'Triple-decker toasted club layered with juicy sun tomatoes.',
     stationId: 'sandwich',
     cropId: 'tomato',
+    tags: ['fresh', 'hearty'],
     basePrice: 72,
     cookTime: 5.0,
     xp: 28,
@@ -186,6 +190,7 @@ export const RECIPES = {
     desc: 'Silky ribbon pasta simmered in rich heirloom tomato cream.',
     stationId: 'skillet',
     cropId: 'tomato',
+    tags: ['hearty'],
     basePrice: 115,
     cookTime: 5.6,
     xp: 38,
@@ -198,6 +203,7 @@ export const RECIPES = {
     desc: 'Velvety warm potato chowder topped with fresh garden herbs.',
     stationId: 'skillet',
     cropId: 'potato',
+    tags: ['hearty', 'cozy'],
     basePrice: 145,
     cookTime: 6.2,
     xp: 46,
@@ -210,6 +216,7 @@ export const RECIPES = {
     desc: 'Fluffy sponge cake crowned with whipped cream and sweet berries.',
     stationId: 'hearth',
     cropId: 'berry',
+    tags: ['sweet', 'cozy'],
     basePrice: 220,
     cookTime: 6.8,
     xp: 64,
@@ -222,6 +229,7 @@ export const RECIPES = {
     desc: 'Savory glazed moon-shroom burger on a toasted brioche bun.',
     stationId: 'hearth',
     cropId: 'mushroom',
+    tags: ['hearty', 'cozy'],
     basePrice: 295,
     cookTime: 7.4,
     xp: 82,
@@ -242,12 +250,94 @@ export const RECIPE_ORDER = [
 
 export const RECIPE_MASTERY_THRESHOLDS = [4, 12, 28];
 
+export const FLAVOR_TAGS = {
+  fresh: { id: 'fresh', name: 'Garden Fresh', emoji: '🌿', color: '#82B95B' },
+  hearty: { id: 'hearty', name: 'Hearty Comfort', emoji: '🍲', color: '#E09A54' },
+  sweet: { id: 'sweet', name: 'Sweet Treat', emoji: '🍯', color: '#F497B6' },
+  cozy: { id: 'cozy', name: 'Cozy Evening', emoji: '🕯️', color: '#9C8EAB' },
+};
+
+export function evaluateMenuSynergy(featuredRecipeIds = []) {
+  const uniqueIds = Array.from(new Set(featuredRecipeIds)).filter((id) => Boolean(RECIPES[id])).slice(0, 3);
+  const tagCounts = {};
+  for (const id of uniqueIds) {
+    for (const tag of RECIPES[id].tags || []) {
+      tagCounts[tag] = (tagCounts[tag] || 0) + 1;
+    }
+  }
+
+  const activeSynergies = [];
+  let coinBonus = 0;
+  let speedBonus = 0;
+  let tipBonus = 0;
+  let vipBonus = 0;
+
+  if (uniqueIds.length === 3) {
+    coinBonus += 0.12;
+    activeSynergies.push({
+      id: 'tasting_trio',
+      emoji: '🍽️',
+      name: "Chef's Tasting Trio",
+      desc: '+12% All Dish Coins',
+    });
+  }
+
+  if ((tagCounts.fresh || 0) >= 3) {
+    coinBonus += 0.32;
+    speedBonus += 0.15;
+    activeSynergies.push({ id: 'fresh_3', emoji: '🌿', name: 'Garden Fresh III', desc: '+32% Coins & +15% Cook Speed' });
+  } else if ((tagCounts.fresh || 0) >= 2) {
+    coinBonus += 0.18;
+    activeSynergies.push({ id: 'fresh_2', emoji: '🌿', name: 'Garden Fresh II', desc: '+18% Dish Coins' });
+  }
+
+  if ((tagCounts.hearty || 0) >= 3) {
+    coinBonus += 0.36;
+    tipBonus += 0.2;
+    activeSynergies.push({ id: 'hearty_3', emoji: '🍲', name: 'Hearty Comfort III', desc: '+36% Coins & +20% Tips' });
+  } else if ((tagCounts.hearty || 0) >= 2) {
+    coinBonus += 0.2;
+    activeSynergies.push({ id: 'hearty_2', emoji: '🍲', name: 'Hearty Comfort II', desc: '+20% Dish Coins' });
+  }
+
+  if ((tagCounts.sweet || 0) >= 3) {
+    coinBonus += 0.25;
+    tipBonus += 0.35;
+    activeSynergies.push({ id: 'sweet_3', emoji: '🍯', name: 'Sweet Treat III', desc: '+25% Coins & +35% Tips' });
+  } else if ((tagCounts.sweet || 0) >= 2) {
+    coinBonus += 0.12;
+    tipBonus += 0.18;
+    activeSynergies.push({ id: 'sweet_2', emoji: '🍯', name: 'Sweet Treat II', desc: '+12% Coins & +18% Tips' });
+  }
+
+  if ((tagCounts.cozy || 0) >= 3) {
+    coinBonus += 0.42;
+    vipBonus += 0.12;
+    activeSynergies.push({ id: 'cozy_3', emoji: '🕯️', name: 'Cozy Evening III', desc: '+42% Coins & +12% VIP Chance' });
+  } else if ((tagCounts.cozy || 0) >= 2) {
+    coinBonus += 0.22;
+    vipBonus += 0.06;
+    activeSynergies.push({ id: 'cozy_2', emoji: '🕯️', name: 'Cozy Evening II', desc: '+22% Coins & +6% VIP Chance' });
+  }
+
+  return {
+    featuredIds: uniqueIds,
+    activeSynergies,
+    coinBonus,
+    speedBonus,
+    tipBonus,
+    vipBonus,
+  };
+}
+
 export const CAT_BREEDS = [
   {
     id: 'calico',
     name: 'Mochi',
     title: 'Sunny Napper',
     bio: 'Naps in warm sunbeams and purrs whenever fresh carrots crunch.',
+    postcardTitle: 'Postcard from the Windowsill',
+    postcardNote: '"Dear Bistro Friend, your Carrot Fizz tastes like a warm afternoon nap! Saved you a dandelion. — Mochi"',
     favRecipe: 'carrot_juice',
     milestoneVisits: 3,
     gemReward: 3,
@@ -262,6 +352,8 @@ export const CAT_BREEDS = [
     name: 'Bento',
     title: 'Dapper Regular',
     bio: 'Wears a natural tuxedo and never misses morning bagel hour.',
+    postcardTitle: 'Morning Commute Note',
+    postcardNote: '"My whiskers twitch with joy every time I smell toasted honey bagels. Best bistro on the avenue! — Bento"',
     favRecipe: 'garden_bagel',
     milestoneVisits: 3,
     gemReward: 3,
@@ -276,6 +368,8 @@ export const CAT_BREEDS = [
     name: 'Marmalade',
     title: 'Meadow Explorer',
     bio: 'Chases butterflies across Sprout Meadow right before lunch.',
+    postcardTitle: 'Pressed Clover Card',
+    postcardNote: '"Found a four-leaf clover near Bed #2! Sharing half my luck with your kitchen today. — Marmalade"',
     favRecipe: 'tomato_salad',
     milestoneVisits: 3,
     gemReward: 3,
@@ -290,6 +384,8 @@ export const CAT_BREEDS = [
     name: 'Cloud',
     title: 'Fluffy Daydreamer',
     bio: 'So fluffy she looks like a tiny cumulus cloud floating to her seat.',
+    postcardTitle: 'Cloud-Shaped Doodle',
+    postcardNote: '"Your potato chowder is almost as soft as my tail. Please never take it off the menu! — Cloud"',
     favRecipe: 'potato_soup',
     milestoneVisits: 4,
     gemReward: 4,
@@ -304,6 +400,8 @@ export const CAT_BREEDS = [
     name: 'Taro',
     title: 'Cozy Poet',
     bio: 'Doodles tiny haikus on gingham napkins while slurping pasta.',
+    postcardTitle: 'Napkin Haiku #14',
+    postcardNote: '"Warm bowl in soft light / Little paws knead gentle dough / Home smells like fresh sprouts. — Taro"',
     favRecipe: 'tomato_pasta',
     milestoneVisits: 4,
     gemReward: 4,
@@ -318,6 +416,8 @@ export const CAT_BREEDS = [
     name: 'Latte',
     title: 'Gentle Connoisseur',
     bio: 'Sniffs out organic farm-fresh sprouts from three blocks away.',
+    postcardTitle: 'Bistro Tasting Ledger',
+    postcardNote: '"Crispness: 10/10. Cozy ambiance: 11/10. You can taste the meadow morning in every bite. — Latte"',
     favRecipe: 'sprout_sandwich',
     milestoneVisits: 4,
     gemReward: 4,
@@ -332,6 +432,8 @@ export const CAT_BREEDS = [
     name: 'Sakura',
     title: 'Blossom Painter',
     bio: 'Paints watercolor flowers and adores sweet berry shortcake.',
+    postcardTitle: 'Watercolor Sketch',
+    postcardNote: '"Painted your archway during golden hour! Thank you for always making this bistro feel like spring. — Sakura"',
     favRecipe: 'berry_cake',
     milestoneVisits: 4,
     gemReward: 4,
@@ -346,6 +448,8 @@ export const CAT_BREEDS = [
     name: 'Sir Truffle',
     title: 'VIP Gourmet Critic',
     bio: 'Travels by train to award stars and sparkling gems to cozy bistros.',
+    postcardTitle: 'Golden Whisker Review',
+    postcardNote: '"Magnificent! A humble farm-to-bistro gem with unmistakable heart. Five Golden Paws! — Sir Truffle"',
     favRecipe: 'potato_soup',
     milestoneVisits: 2,
     gemReward: 5,
@@ -361,6 +465,8 @@ export const CAT_BREEDS = [
     name: 'King Leo',
     title: 'VIP Royal Foodie',
     bio: 'Generous lion-mane kitty who tips extravagantly for hearty feasts!',
+    postcardTitle: 'Royal Decree of Coziness',
+    postcardNote: '"By royal paw, Whisker & Sprout is hereby proclaimed the coziest dining hall in the kingdom! — King Leo"',
     favRecipe: 'shroom_burger',
     milestoneVisits: 2,
     gemReward: 6,
@@ -423,6 +529,144 @@ export const AMBIANCE_MODES = [
   { id: 'day', label: 'Sunny Day', icon: '☀️' },
   { id: 'sunset', label: 'Golden Hour', icon: '🌅' },
   { id: 'night', label: 'Starry Night', icon: '🌙' },
+];
+
+export const DECOR_ITEMS = [
+  {
+    id: 'woven_rug',
+    scene: 'bistro',
+    name: 'Peach Gingham Rug',
+    emoji: '🧶',
+    costCoins: 120,
+    bonusText: '+10% All Dish Coins',
+    coinBonus: 0.1,
+  },
+  {
+    id: 'fairy_lights',
+    scene: 'bistro',
+    name: 'Warm Fairy Lights',
+    emoji: '✨',
+    costCoins: 220,
+    bonusText: '+18% Honey-Paw Tip Rate',
+    tipBonus: 0.18,
+  },
+  {
+    id: 'potted_monstera',
+    scene: 'bistro',
+    name: 'Sunlit Monstera Corner',
+    emoji: '🪴',
+    costCoins: 340,
+    bonusText: '+14% Kitchen Cook Speed',
+    speedBonus: 0.14,
+  },
+  {
+    id: 'vinyl_player',
+    scene: 'bistro',
+    name: 'Lo-Fi Vinyl Corner',
+    emoji: '📻',
+    costCoins: 520,
+    bonusText: '+18% Coins & +5% VIP Chance',
+    coinBonus: 0.18,
+    vipBonus: 0.05,
+  },
+  {
+    id: 'garden_fountain',
+    scene: 'meadow',
+    name: 'Froggy Birdbath',
+    emoji: '⛲',
+    costCoins: 280,
+    bonusText: '+20% Sprout Meadow Growth',
+    growthBonus: 0.2,
+  },
+  {
+    id: 'flower_arch',
+    scene: 'meadow',
+    name: 'Blossom Meadow Arch',
+    emoji: '🌸',
+    costCoins: 460,
+    bonusText: '+15% Growth & +8% Golden Sprouts',
+    growthBonus: 0.15,
+    goldenChanceBonus: 0.08,
+  },
+];
+
+export const SEASONS = [
+  {
+    id: 'spring',
+    name: 'Spring Blossom',
+    icon: '🌸',
+    accent: '#FFB7D5',
+    bonusText: '+10% Sprout Meadow Growth',
+    growthBonus: 0.1,
+  },
+  {
+    id: 'summer',
+    name: 'Summer Sun',
+    icon: '🌻',
+    accent: '#FFE066',
+    bonusText: '+10% All Dish Coins',
+    coinBonus: 0.1,
+  },
+  {
+    id: 'autumn',
+    name: 'Autumn Maple',
+    icon: '🍁',
+    accent: '#F2934B',
+    bonusText: '+15% Tips & Crate Rewards',
+    tipBonus: 0.15,
+  },
+  {
+    id: 'winter',
+    name: 'Winter Cocoa',
+    icon: '❄️',
+    accent: '#B5E2FA',
+    bonusText: '+15% Cozy Flow & VIP Tips',
+    vipBonus: 0.05,
+    flowBonus: 0.15,
+  },
+];
+
+export const PRESTIGE_PERKS = [
+  {
+    id: 'head_start',
+    name: 'Grand Opening Nest Egg',
+    emoji: '🥚',
+    desc: 'Start each season with +120 extra Paw Coins per level.',
+    baseCost: 1,
+    maxLevel: 5,
+  },
+  {
+    id: 'golden_touch',
+    name: 'Golden Whisker Aura',
+    emoji: '🌟',
+    desc: 'Permanent +20% all coins earned per level.',
+    baseCost: 1,
+    maxLevel: 5,
+  },
+  {
+    id: 'sprout_blessing',
+    name: 'Ancestral Soil',
+    emoji: '🌱',
+    desc: 'Permanent +18% Meadow crop growth speed per level.',
+    baseCost: 1,
+    maxLevel: 5,
+  },
+  {
+    id: 'vip_magnet',
+    name: 'Gourmet Reputation',
+    emoji: '👑',
+    desc: '+6% VIP guest chance & +15% VIP Craving bonus per level.',
+    baseCost: 2,
+    maxLevel: 4,
+  },
+  {
+    id: 'offline_mastery',
+    name: 'Cozy Night Shift',
+    emoji: '🌙',
+    desc: '+25% offline earnings & +2h max offline cap per level.',
+    baseCost: 2,
+    maxLevel: 4,
+  },
 ];
 
 export const QUEST_TEMPLATES = [
