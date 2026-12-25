@@ -21,24 +21,61 @@ import {
   getRecipeMasteryStars,
   getStationMilestoneInfo,
   xpForLevel,
+  formatNumber,
 } from './data.js';
 
 // Logical portrait canvas coordinate space (scales crisply to any mobile/desktop DPR)
 export const WORLD_W = 420;
 export const WORLD_H = 680;
-export const BISTRO_WORLD_H = 980;
+export const BISTRO_WORLD_H = 1040;
 export const MEADOW_WORLD_H = 760;
 
-// Key Bistro architectural coordinates matching References 1 & 2
+// Key Bistro 3-zone architectural coordinates
 export const ARCHWAY_POS = { x: 274, y: 314 };
-export const SIGNBOARD_POS = { x: 364, y: 318 };
+export const SIGNBOARD_POS = { x: 364, y: 316 };
 export const TERRACE_BOUNDS = { x: 8, y: 122, w: 196, h: 162 };
-export const WAITER_HOME_Y = 786;
-export const WAITER_HOME_XS = [104, 156, 208, 260, 312];
+export const BOOST_MASCOT_POS = { x: 112, y: 368 };
+export const TIP_JAR_POS = { x: 374, y: 386 };
 
-export const TIP_JAR_POS = { x: 374, y: 404 };
+// Horizontal Service Counter dividing Front-of-House (top) from U-Shaped Kitchen (bottom)
+export const SERVICE_COUNTER_Y = 700;
+export const SERVICE_COUNTER_BOUNDS = { x: 0, y: 676, w: WORLD_W, h: 50 };
+export const COUNTER_PROPS = {
+  pos: { x: 48, y: 690 },
+  phone: { x: 368, y: 690 },
+};
 
-// Sprout Meadow landmarks matching Reference 3
+// 5 Plated Service Counter Handoff Slots
+export const COUNTER_SLOTS_LAYOUT = [
+  { id: 0, x: 106, y: 696, chefDropY: 746, waiterPickupY: 656 },
+  { id: 1, x: 158, y: 696, chefDropY: 746, waiterPickupY: 656 },
+  { id: 2, x: 210, y: 696, chefDropY: 746, waiterPickupY: 656 },
+  { id: 3, x: 262, y: 696, chefDropY: 746, waiterPickupY: 656 },
+  { id: 4, x: 314, y: 696, chefDropY: 746, waiterPickupY: 656 },
+];
+
+// 3 Walk-Up Service Counter Queue Slots (matching the 3 waiting cats above the counter)
+export const WALKUP_SLOTS = [
+  { id: 0, x: 154, y: 632 },
+  { id: 1, x: 210, y: 632 },
+  { id: 2, x: 266, y: 632 },
+];
+
+// 2 Outdoor Delivery Scooter Curb Slots (top paved blue delivery lane)
+export const DELIVERY_SLOTS = [
+  { id: 0, x: 110, y: 84, scooterColor: '#E55B54', helmetColor: '#5B9BD5', spawnX: -48, exitX: -54 },
+  { id: 1, x: 222, y: 84, scooterColor: '#5B9BD5', helmetColor: '#E55B54', spawnX: 468, exitX: 474 },
+];
+
+// Front-of-House Waiter staging (strictly above Horizontal Service Counter)
+export const WAITER_HOME_Y = 656;
+export const WAITER_HOME_XS = [86, 134, 286, 334, 210];
+
+// Kitchen Chef staging (strictly inside bottom U-Shaped Kitchen)
+export const CHEF_HOME_Y = 760;
+export const CHEF_HOME_XS = [146, 206, 266, 176];
+
+// Sprout Meadow landmarks
 export const COMPOST_POS = { x: 64, y: 148 };
 export const SHED_POS = { x: 348, y: 118 };
 export const PLANTER_POS = { x: 124, y: 78 };
@@ -49,92 +86,92 @@ export const WELL_POS = { x: 210, y: 696 };
 export const INDOOR_TABLE_COUNT = 6;
 
 export const TABLE_LAYOUT = [
-  // Indoor dining hall (6 tables, top front-facing + bottom back-facing seats like References 1 & 2)
+  // Indoor dining hall (6 compact tables with obstacle-free corridors x=156, x=264 & y=376, y=596)
   {
     id: 0,
-    x: 102,
-    y: 492,
-    w: 98,
-    h: 42,
+    x: 90,
+    y: 432,
+    w: 88,
+    h: 34,
     cloth: 'pink',
     isTerrace: false,
     seats: [
-      { dx: -24, dy: -26, side: 'top', facing: 'front' },
-      { dx: 24, dy: -26, side: 'top', facing: 'front' },
-      { dx: -24, dy: 28, side: 'bottom', facing: 'back' },
+      { dx: -22, dy: -22, side: 'top', facing: 'front' },
+      { dx: 22, dy: -22, side: 'top', facing: 'front' },
+      { dx: -22, dy: 23, side: 'bottom', facing: 'back' },
     ],
   },
   {
     id: 1,
-    x: 318,
-    y: 492,
-    w: 98,
-    h: 42,
+    x: 330,
+    y: 432,
+    w: 88,
+    h: 34,
     cloth: 'pink',
     isTerrace: false,
     seats: [
-      { dx: -24, dy: -26, side: 'top', facing: 'front' },
-      { dx: 24, dy: -26, side: 'top', facing: 'front' },
-      { dx: 24, dy: 28, side: 'bottom', facing: 'back' },
+      { dx: -22, dy: -22, side: 'top', facing: 'front' },
+      { dx: 22, dy: -22, side: 'top', facing: 'front' },
+      { dx: 22, dy: 23, side: 'bottom', facing: 'back' },
     ],
   },
   {
     id: 2,
-    x: 102,
-    y: 604,
-    w: 98,
-    h: 42,
+    x: 90,
+    y: 530,
+    w: 88,
+    h: 34,
     cloth: 'pink',
     isTerrace: false,
     seats: [
-      { dx: -24, dy: -26, side: 'top', facing: 'front' },
-      { dx: 24, dy: -26, side: 'top', facing: 'front' },
-      { dx: -24, dy: 28, side: 'bottom', facing: 'back' },
+      { dx: -22, dy: -22, side: 'top', facing: 'front' },
+      { dx: 22, dy: -22, side: 'top', facing: 'front' },
+      { dx: -22, dy: 23, side: 'bottom', facing: 'back' },
     ],
   },
   {
     id: 3,
-    x: 318,
-    y: 604,
-    w: 98,
-    h: 42,
+    x: 330,
+    y: 530,
+    w: 88,
+    h: 34,
     cloth: 'pink',
     isTerrace: false,
     seats: [
-      { dx: -24, dy: -26, side: 'top', facing: 'front' },
-      { dx: 24, dy: -26, side: 'top', facing: 'front' },
-      { dx: 24, dy: 28, side: 'bottom', facing: 'back' },
+      { dx: -22, dy: -22, side: 'top', facing: 'front' },
+      { dx: 22, dy: -22, side: 'top', facing: 'front' },
+      { dx: 22, dy: 23, side: 'bottom', facing: 'back' },
     ],
   },
   {
     id: 4,
     x: 210,
-    y: 548,
-    w: 78,
-    h: 40,
+    y: 472,
+    w: 72,
+    h: 32,
     cloth: 'pink',
     isTerrace: false,
     seats: [
-      { dx: 0, dy: -25, side: 'top', facing: 'front' },
-      { dx: 0, dy: 27, side: 'bottom', facing: 'back' },
+      { dx: 0, dy: -21, side: 'top', facing: 'front' },
+      { dx: 0, dy: 22, side: 'bottom', facing: 'back' },
     ],
   },
   {
     id: 5,
     x: 210,
-    y: 706,
-    w: 112,
-    h: 42,
+    y: 556,
+    w: 86,
+    h: 32,
     cloth: 'pink',
     isTerrace: false,
     seats: [
-      { dx: -26, dy: -26, side: 'top', facing: 'front' },
-      { dx: 26, dy: -26, side: 'top', facing: 'front' },
-      { dx: -26, dy: 28, side: 'bottom', facing: 'back' },
-      { dx: 26, dy: 28, side: 'bottom', facing: 'back' },
+      { dx: -22, dy: -21, side: 'top', facing: 'front' },
+      { dx: 22, dy: -21, side: 'top', facing: 'front' },
+      { dx: -22, dy: 22, side: 'bottom', facing: 'back' },
+      { dx: 22, dy: 22, side: 'bottom', facing: 'back' },
     ],
   },
-  // Outdoor Wooden Terrace tables (unlocked via Outdoor Terrace Expansion, matching Reference 2!)
+  // Outdoor Wooden Terrace tables (unlocked via Outdoor Terrace Expansion)
   {
     id: 6,
     x: 102,
@@ -165,16 +202,88 @@ export const TABLE_LAYOUT = [
   },
 ];
 
+// U-Shaped Kitchen Stations (Bottom Zone y: 726..1030)
+// Left wing: Stacked prep/warming stations (juicer, sandwich)
+// Center-bottom: Dual coral-red ovens/grills (skillet, hearth)
+// Right wing: Drink/packaging dispenser with container stacks (drink_bar, capacity 2)
 export const STATION_LAYOUT = [
-  { id: 'juicer', x: 60, y: 878, w: 86, h: 72, pickupX: 60, pickupY: 822, isTopBar: false },
-  { id: 'sandwich', x: 160, y: 878, w: 86, h: 72, pickupX: 160, pickupY: 822, isTopBar: false },
-  { id: 'skillet', x: 260, y: 878, w: 86, h: 72, pickupX: 260, pickupY: 822, isTopBar: false },
-  { id: 'hearth', x: 360, y: 878, w: 86, h: 72, pickupX: 360, pickupY: 822, isTopBar: false },
-  // 5th Station: Top-left Milkshake & Coffee Dispenser Bar (exact spot in References 1 & 2!)
-  { id: 'drink_bar', x: 114, y: 368, w: 166, h: 58, pickupX: 114, pickupY: 416, isTopBar: true },
+  {
+    id: 'juicer',
+    x: 48,
+    y: 804,
+    w: 72,
+    h: 74,
+    workX: 106,
+    workY: 804,
+    workFacing: 'left',
+    pickupX: 106,
+    pickupY: 804,
+    zone: 'left_prep',
+    isTopBar: false,
+  },
+  {
+    id: 'sandwich',
+    x: 48,
+    y: 896,
+    w: 72,
+    h: 74,
+    workX: 106,
+    workY: 896,
+    workFacing: 'left',
+    pickupX: 106,
+    pickupY: 896,
+    zone: 'left_prep',
+    isTopBar: false,
+  },
+  {
+    id: 'skillet',
+    x: 168,
+    y: 966,
+    w: 88,
+    h: 68,
+    workX: 168,
+    workY: 904,
+    workFacing: 'front',
+    pickupX: 168,
+    pickupY: 904,
+    zone: 'center_oven',
+    isTopBar: false,
+  },
+  {
+    id: 'hearth',
+    x: 262,
+    y: 966,
+    w: 88,
+    h: 68,
+    workX: 262,
+    workY: 904,
+    workFacing: 'front',
+    pickupX: 262,
+    pickupY: 904,
+    zone: 'center_oven',
+    isTopBar: false,
+  },
+  {
+    id: 'drink_bar',
+    x: 372,
+    y: 856,
+    w: 72,
+    h: 148,
+    workX: 314,
+    workY: 856,
+    workFacing: 'right',
+    pickupX: 314,
+    pickupY: 856,
+    workSlots: [
+      { x: 314, y: 824 },
+      { x: 314, y: 888 },
+    ],
+    zone: 'right_dispenser',
+    isTopBar: false,
+  },
 ];
 
-// 9 staggered 2x2 beds arranged like Reference 3 (1-2-1-2-1-2 rhythm)
+// 9 staggered 2x2 beds arranged in Sprout Meadow (36 plots total)
 export const BED_LAYOUT = [
   { id: 0, x: 210, y: 176 },
   { id: 1, x: 92, y: 264 },
@@ -216,6 +325,7 @@ export class GameEngine {
     // Cozy Boost ("Happy Hour x2")
     this.boostCharge = 55; // 0..100
     this.boostTimer = 0; // seconds remaining of x2 coin boost
+    this.phoneRingTimer = 0;
 
     // Cozy Flow Combo (stress-free active streak multiplier)
     this.comboCount = 0;
@@ -286,40 +396,71 @@ export class GameEngine {
       }
     }
 
-    // Bistro stations (5 stations including Milkshake & Coffee Bar)
-    const chefBreeds = ['calico', 'tabby', 'gray_striped', 'persian', 'brown_tabby'];
-    this.stations = STATIONS.map((s, idx) => ({
-      id: s.id,
-      unlocked: s.unlockedByDefault,
-      level: 1,
-      slot: idx,
-      activeOrderId: null,
-      activeRecipeId: null,
-      cookProgress: 0,
-      cookDuration: 3.4,
-      sizzleTaps: 0,
-      isGolden: false,
-      isFarmFresh: false,
-      readyOrder: null, // { customerId, recipeId, isGolden, isFarmFresh, claimedByWaiterId }
-      upgradeGlow: 0,
-      chefBreed: chefBreeds[idx % chefBreeds.length],
-      chefBounce: 0,
-    }));
+    // U-Shaped Kitchen Stations (5 stations; drink_bar supports capacity 2)
+    const chefBreeds = ['gray_striped', 'calico', 'tabby', 'persian', 'brown_tabby'];
+    this.stations = STATIONS.map((s, idx) => {
+      const cap = Math.max(1, s.capacity || 1);
+      const cookSlots = Array.from({ length: cap }, (_, slotIdx) => ({
+        slotIdx,
+        orderId: null,
+        recipeId: null,
+        chefId: null,
+        cookProgress: 0,
+        cookDuration: 3.4,
+        sizzleTaps: 0,
+        isGolden: false,
+        isFarmFresh: false,
+      }));
+      return {
+        id: s.id,
+        unlocked: s.unlockedByDefault,
+        level: 1,
+        slot: idx,
+        capacity: cap,
+        cookSlots,
+        // Synced primary-slot compatibility fields
+        activeOrderId: null,
+        activeRecipeId: null,
+        cookProgress: 0,
+        cookDuration: 3.4,
+        sizzleTaps: 0,
+        isGolden: false,
+        isFarmFresh: false,
+        readyOrder: null,
+        upgradeGlow: 0,
+        chefBreed: chefBreeds[idx % chefBreeds.length],
+        chefBounce: 0,
+      };
+    });
     this.claimedStationMilestones = {};
     for (const s of STATIONS) this.claimedStationMilestones[s.id] = 0;
 
-    // Bistro indoor tables + Outdoor Wooden Terrace expansion
+    // Horizontal Service Counter Slots (5 plated handoff spots between Chefs & Waiters)
+    this.counterSlots = COUNTER_SLOTS_LAYOUT.map((s) => ({
+      ...s,
+      reservedByChefId: null,
+      item: null, // { customerId, recipeId, isGolden, isFarmFresh, claimedByWaiterId, placedAt }
+    }));
+
+    // Bistro indoor tables + Outdoor Wooden Terrace expansion + Walk-up & Delivery Queue
     this.tablesUnlocked = 2;
     this.terraceUnlocked = false;
     this.customers = [];
     this.nextCustomerId = 1;
-    this.spawnTimer = 0.6;
+    this.spawnTimer = 0.7;
+    this.deliverySpawnTimer = 2.4;
 
-    // Waiters carrying dishes (evenly spaced in front of kitchen counter)
+    // Kitchen Chefs (work inside U-Shaped Kitchen: Idle -> Claim -> Station -> Cook -> Counter -> Loop)
+    this.chefs = [
+      this._createChef(0, 'gray_striped', 118, 780),
+      this._createChef(1, 'tabby', CHEF_HOME_XS[1], CHEF_HOME_Y),
+    ];
+
+    // Front-of-House Waiters (pick up from Service Counter -> deliver to Walk-Up, Tables, Terrace & Scooters)
     this.waiterLevel = 1;
     this.waiters = [
-      this._createWaiter(0, 'tabby', WAITER_HOME_XS[0], WAITER_HOME_Y),
-      this._createWaiter(1, 'calico', WAITER_HOME_XS[1], WAITER_HOME_Y),
+      this._createWaiter(0, 'calico', WAITER_HOME_XS[0], WAITER_HOME_Y),
+      this._createWaiter(1, 'brown_tabby', WAITER_HOME_XS[1], WAITER_HOME_Y),
     ];
 
     // Sprout Meadow Helper Buddies
@@ -375,20 +516,51 @@ export class GameEngine {
     this.quests = [];
     this._ensureQuests();
 
-    // Visual effects (particles, floating text, coin pops)
+    // Visual effects (particles, floating text, coin pops, steam puffs)
     this.effects = [];
+    this._steamAccum = 0;
 
     // Gentle guided hint step (0: tap glowing customer/station, 1: harvest in meadow, 2: done)
     this.tutorialStep = 0;
 
-    // Spawn 2 welcoming customers immediately so the Bistro feels cozy & alive on frame 1!
-    this.spawnCustomer({ immediateSeat: true });
-    this.spawnCustomer({ immediateSeat: true });
+    // Spawn 2 welcoming customers immediately (1 walk-up counter + 1 dining table) so Bistro feels alive on frame 1!
+    this.spawnCustomer({ immediateSeat: true, forceKind: 'walkup' });
+    this.spawnCustomer({ immediateSeat: true, forceKind: 'table' });
+  }
+
+  _createChef(idx, breedId, x, y) {
+    return {
+      id: `chef_${idx}`,
+      entitySeed: 101 + idx * 37,
+      breedId,
+      homeX: CHEF_HOME_XS[idx % CHEF_HOME_XS.length] ?? x,
+      homeY: CHEF_HOME_Y,
+      x,
+      y,
+      facing: 'front',
+      state: 'idle', // 'idle' | 'to_station' | 'cooking' | 'wait_counter' | 'to_counter' | 'returning'
+      stationId: null,
+      cookSlotIdx: 0,
+      counterSlotId: null,
+      orderId: null,
+      carryingRecipeId: null,
+      carryingGolden: false,
+      carryingFresh: false,
+      cookProgress: 0,
+      cookIsGolden: false,
+      waypoints: [],
+      bounce: 0,
+      stuckTimer: 0,
+      lastX: x,
+      lastY: y,
+      steamTimer: 0,
+    };
   }
 
   _createWaiter(idx, breedId, x, y) {
     return {
       id: `waiter_${idx}`,
+      entitySeed: 301 + idx * 41,
       breedId,
       homeX: x,
       homeY: y,
@@ -396,6 +568,7 @@ export class GameEngine {
       y,
       facing: 'front',
       state: 'idle', // 'idle' | 'to_pickup' | 'to_customer' | 'returning'
+      counterSlotId: null,
       stationId: null,
       orderId: null,
       carryingRecipeId: null,
@@ -403,7 +576,41 @@ export class GameEngine {
       carryingFresh: false,
       waypoints: [],
       bounce: 0,
+      stuckTimer: 0,
+      lastX: x,
+      lastY: y,
     };
+  }
+
+  _syncChefRoster() {
+    const unlockedCount = this.stations.filter((s) => s.unlocked).length;
+    const desired = Math.min(4, Math.max(2, 1 + Math.ceil(unlockedCount / 2) + (this.waiterLevel >= 3 ? 1 : 0)));
+    const breeds = ['gray_striped', 'tabby', 'calico', 'brown_tabby'];
+    while (this.chefs.length < desired) {
+      const idx = this.chefs.length;
+      const hx = CHEF_HOME_XS[idx % CHEF_HOME_XS.length];
+      this.chefs.push(this._createChef(idx, breeds[idx % breeds.length], hx, CHEF_HOME_Y));
+    }
+  }
+
+  _syncStationSummary(st) {
+    const busy = st.cookSlots.find((sl) => sl.orderId !== null) || null;
+    if (busy) {
+      st.activeOrderId = busy.orderId;
+      st.activeRecipeId = busy.recipeId;
+      st.cookProgress = busy.cookProgress;
+      st.cookDuration = busy.cookDuration;
+      st.sizzleTaps = busy.sizzleTaps;
+      st.isGolden = busy.isGolden;
+      st.isFarmFresh = busy.isFarmFresh;
+    } else {
+      st.activeOrderId = null;
+      st.activeRecipeId = null;
+      st.cookProgress = 0;
+      st.sizzleTaps = 0;
+      st.isGolden = false;
+      st.isFarmFresh = false;
+    }
   }
 
   emit(type, payload = {}) {
@@ -477,6 +684,12 @@ export class GameEngine {
     const levelBonus = 1 + (this.level - 1) * 0.08;
     const additive = 1 + hatBonus + decor.coinBonus + synergy.coinBonus + (season.coinBonus || 0);
     return additive * (1 + prestigeCoin) * boostMult * levelBonus;
+  }
+
+  getActiveBoostPercent() {
+    // Total coin multiplier shown on the Cozy Boost Mascot badge (e.g. +150%, +250%)
+    const totalMult = this.getCoinMultiplier() * this.getComboMultiplier();
+    return Math.round(totalMult * 100);
   }
 
   getGrowthMultiplier() {
@@ -561,11 +774,11 @@ export class GameEngine {
     return Math.max(1, Math.round(Number.isFinite(price) ? price : 20));
   }
 
-  getStationCookDuration(stationId, overrideLevel = null) {
+  getStationCookDuration(stationId, overrideLevel = null, recipeId = null) {
     const st = this.stations.find((s) => s.id === stationId);
     const def = STATIONS.find((s) => s.id === stationId);
     if (!st || !def) return 3.4;
-    const rec = RECIPES[def.recipes[0]];
+    const rec = (recipeId && RECIPES[recipeId]) || RECIPES[def.recipes[0]];
     const lv = overrideLevel ?? st.level;
     const speedFactor = 1 + (lv - 1) * 0.1 + this.getCookSpeedBonus() + (this.boostTimer > 0 ? 0.45 : 0);
     return Math.max(0.75, (rec?.cookTime || 3.4) / speedFactor);
@@ -585,7 +798,6 @@ export class GameEngine {
     if (!st || !def) return Infinity;
     if (!st.unlocked) return def.unlockCost;
     if (st.level >= STATION_MAX_LEVEL) return null;
-    // Balanced smooth curve up to Lv 100 (fast early milestones, rewarding late upgrades)
     const exp = st.level <= 15 ? 1.24 : 1.18;
     const cost = Math.round(def.baseUpgradeCost * Math.pow(exp, st.level - 1));
     return Number.isFinite(cost) ? Math.max(1, cost) : null;
@@ -595,6 +807,10 @@ export class GameEngine {
     const st = this.stations.find((s) => s.id === stationId);
     const def = STATIONS.find((s) => s.id === stationId);
     if (!st || !def) return null;
+    const recipes = def.recipes.map((rid) => RECIPES[rid]).filter(Boolean);
+    const unlockedRecipes = recipes.filter(
+      (r) => r.unlockLevel <= this.level && CROPS[r.cropId].unlockLevel <= this.level
+    );
     const primaryRecipeId = def.recipes[0];
     const primaryRec = RECIPES[primaryRecipeId];
     const milestone = getStationMilestoneInfo(st.level);
@@ -602,9 +818,33 @@ export class GameEngine {
     const isMax = st.unlocked && st.level >= STATION_MAX_LEVEL;
     const currentRev = this.getDishPrice(primaryRecipeId);
     const nextRev = isMax ? currentRev : this.getDishPrice(primaryRecipeId, { overrideStationLevel: st.level + 1 });
-    const currentCook = this.getStationCookDuration(stationId);
-    const nextCook = isMax ? currentCook : this.getStationCookDuration(stationId, st.level + 1);
-    const cropStock = primaryRec ? this.pantry[primaryRec.cropId] || 0 : 0;
+    const currentCook = this.getStationCookDuration(stationId, null, primaryRecipeId);
+    const nextCook = isMax ? currentCook : this.getStationCookDuration(stationId, st.level + 1, primaryRecipeId);
+
+    // Check ALL unlocked recipes for this station for shortages (fixes Audit Bug #6)
+    const checkedRecipes = unlockedRecipes.length > 0 ? unlockedRecipes : recipes.slice(0, 1);
+    const shortageCropIds = [];
+    for (const r of checkedRecipes) {
+      if ((this.pantry[r.cropId] || 0) <= 0 && !shortageCropIds.includes(r.cropId)) {
+        shortageCropIds.push(r.cropId);
+      }
+    }
+    const recipeDetails = recipes.map((r) => ({
+      id: r.id,
+      name: r.name,
+      emoji: r.emoji,
+      cropId: r.cropId,
+      unlocked: r.unlockLevel <= this.level && CROPS[r.cropId].unlockLevel <= this.level,
+      revenue: this.getDishPrice(r.id),
+      nextRevenue: isMax ? this.getDishPrice(r.id) : this.getDishPrice(r.id, { overrideStationLevel: st.level + 1 }),
+      cookDuration: this.getStationCookDuration(stationId, null, r.id),
+      nextCookDuration: isMax ? this.getStationCookDuration(stationId, null, r.id) : this.getStationCookDuration(stationId, st.level + 1, r.id),
+      stock: this.pantry[r.cropId] || 0,
+    }));
+
+    const focusCropId = shortageCropIds[0] || (primaryRec ? primaryRec.cropId : null);
+    const cropStock = focusCropId ? this.pantry[focusCropId] || 0 : 0;
+
     return {
       stationId,
       def,
@@ -612,6 +852,7 @@ export class GameEngine {
       unlocked: st.unlocked,
       level: st.level,
       maxLevel: STATION_MAX_LEVEL,
+      capacity: st.capacity,
       isMax,
       upgradeCost: cost,
       canAfford: cost !== null && this.coins >= cost,
@@ -622,14 +863,16 @@ export class GameEngine {
       cookDuration: currentCook,
       nextCookDuration: nextCook,
       milestone,
-      recipes: def.recipes.map((rid) => RECIPES[rid]).filter(Boolean),
-      shortageCropId: primaryRec && cropStock <= 0 ? primaryRec.cropId : null,
+      recipes,
+      recipeDetails,
+      shortageCropIds,
+      shortageCropId: shortageCropIds[0] || null,
+      focusCropId,
       cropStock,
     };
   }
 
   getBistroGrowthProgress() {
-    // Tracks: 5 stations + 6 indoor tables + Outdoor Terrace + 5 station milestones (17 steps total, starts at 3/17)
     const unlockedStations = this.stations.filter((s) => s.unlocked).length;
     const unlockedIndoorTables = Math.min(INDOOR_TABLE_COUNT, this.tablesUnlocked);
     const terraceStep = this.terraceUnlocked ? 1 : 0;
@@ -726,16 +969,17 @@ export class GameEngine {
         scene: scene || this.activeScene,
         x,
         y,
-        text: label || `+${rounded}`,
+        text: label || `+${formatNumber(rounded)}`,
+        showCoinBadge: !label || label.startsWith('+') || label.startsWith('👑'),
         age: 0,
-        duration: 1.15,
+        duration: 1.25,
       });
     }
     return rounded;
   }
 
   pushEffect(effect) {
-    if (this.effects.length > 80) this.effects.shift();
+    if (this.effects.length > 100) this.effects.shift();
     this.effects.push(effect);
   }
 
@@ -852,7 +1096,7 @@ export class GameEngine {
     if (amount < 1) return 0;
     this.tipJarCoins -= amount;
     this.tipJarBounce = 1.0;
-    this.addCoins(amount, TIP_JAR_POS.x, TIP_JAR_POS.y - 20, 'bistro', `🍯 +${amount}`);
+    this.addCoins(amount, TIP_JAR_POS.x, TIP_JAR_POS.y - 20, 'bistro', `🍯 +${formatNumber(amount)}`);
     this.pushEffect({
       kind: 'sparkle',
       scene: 'bistro',
@@ -907,7 +1151,7 @@ export class GameEngine {
       scene: this.activeScene,
       x: bx,
       y: by - 10,
-      text: `🎈 +${coinReward} 🐾 +${gemReward} 💎`,
+      text: `🎈 +${formatNumber(coinReward)} 🐾 +${gemReward} 💎`,
       age: 0,
       duration: 1.45,
     });
@@ -979,7 +1223,6 @@ export class GameEngine {
   useCompost() {
     if (this.compostCooldown > 0) return { ready: false, remaining: Math.ceil(this.compostCooldown) };
     const unlockedPlots = this.plots.filter((p) => p.bedIdx < this.bedsUnlocked);
-    // Bless up to 3 growing or empty plots into Golden Super-Crops!
     let blessed = 0;
     for (const p of unlockedPlots) {
       if (blessed >= 3) break;
@@ -1006,12 +1249,16 @@ export class GameEngine {
       });
       blessed++;
     }
+    // Bug fix #7: do not waste cooldown when 0 plots can be blessed
+    if (blessed === 0) {
+      return { ready: true, blessed: 0, skipped: true };
+    }
     this.compostCooldown = 16;
     this.emit('compostUsed', { blessed });
     return { ready: true, blessed };
   }
 
-  interactPlot(plotId, { preferAction = 'auto', fromHelper = false } = {}) {
+  interactPlot(plotId, { preferAction = 'auto', fromHelper = false, seedOverride = null } = {}) {
     const plot = this.plots[plotId];
     if (!plot || plot.bedIdx >= this.bedsUnlocked) return null;
 
@@ -1057,9 +1304,11 @@ export class GameEngine {
       return { action: 'harvest', cropId: crop.id, qty, golden: wasGolden };
     }
 
-    // 2. Empty -> plant selected seed
+    // 2. Empty -> plant selected seed (or helper seedOverride)
     if (!plot.cropId && (preferAction === 'auto' || preferAction === 'plant')) {
-      const seedId = this.getUnlockedCrops().includes(this.selectedSeed) ? this.selectedSeed : 'carrot';
+      const unlocked = this.getUnlockedCrops();
+      const desired = seedOverride && unlocked.includes(seedOverride) ? seedOverride : this.selectedSeed;
+      const seedId = unlocked.includes(desired) ? desired : 'carrot';
       const goldenChance = 0.06 + this.getDecorBonuses().goldenChanceBonus;
       plot.cropId = seedId;
       plot.progress = 0.04;
@@ -1079,7 +1328,7 @@ export class GameEngine {
       return { action: 'plant', cropId: seedId, golden: plot.golden };
     }
 
-    // 3. Growing -> water for 2x growth speed + instant tiny boost
+    // 3. Growing -> water for 1.85x growth speed + instant tiny boost
     if (plot.cropId && plot.progress < 1 && (preferAction === 'auto' || preferAction === 'water')) {
       const alreadyWatered = plot.watered;
       plot.watered = true;
@@ -1148,7 +1397,7 @@ export class GameEngine {
     h.bounce = 1.2;
     this.recordCozyFlow(1);
     const bonus = Math.max(4, Math.round(5 * this.getCoinMultiplier() * this.getComboMultiplier()));
-    this.addCoins(bonus, h.x, h.y - 26, 'meadow', `+${bonus} ✨`);
+    this.addCoins(bonus, h.x, h.y - 26, 'meadow', `+${formatNumber(bonus)} ✨`);
     this.pushEffect({ kind: 'heart', scene: 'meadow', x: h.x, y: h.y - 30, age: 0, duration: 0.9 });
     this._recordQuestProgress('pet_friends', 1);
     this.emit('buddyTap', { helperId, bonus });
@@ -1181,18 +1430,47 @@ export class GameEngine {
     return true;
   }
 
-  // --- Bistro Actions (Cooking & Dining) ---
+  // --- Bistro Pathfinding (Obstacle-Free Corridors + Counter Barrier Enforcement) ---
+
+  _buildKitchenPath(fromX, fromY, toX, toY) {
+    // Open interior U-shaped kitchen floor: x in [102..318], y in [744..910]
+    const clampX = (x) => Math.max(102, Math.min(318, x));
+    const clampY = (y) => Math.max(744, Math.min(910, y));
+    const tx = clampX(toX);
+    const ty = clampY(toY);
+    const pts = [];
+    const pushPt = (x, y) => {
+      const last = pts[pts.length - 1];
+      if (!last || Math.hypot(last.x - x, last.y - y) > 8) pts.push({ x, y });
+    };
+
+    // Keep travel inside the central kitchen plaza to prevent clipping side stations
+    if (Math.abs(fromX - tx) > 90 && Math.abs(fromY - ty) > 60) {
+      const midX = 210;
+      const midY = clampY((fromY + ty) * 0.5);
+      pushPt(midX, clampY(fromY));
+      pushPt(midX, midY);
+    }
+    pushPt(tx, ty);
+    return pts;
+  }
 
   _buildPath(fromX, fromY, toX, toY) {
     const pts = [];
     const WALL_Y = 308;
     const fromOutdoor = fromY < WALL_Y;
     const toOutdoor = toY < WALL_Y;
-    const fromTerrace = fromOutdoor && fromX < 214;
-    const toTerrace = toOutdoor && toX < 214;
+    const fromTerrace = fromOutdoor && fromY >= 118 && fromX < 214;
+    const toTerrace = toOutdoor && toY >= 118 && toX < 214;
     const ARCH_OUT = { x: ARCHWAY_POS.x, y: 256 };
     const ARCH_IN = { x: ARCHWAY_POS.x, y: 368 };
     const TERRACE_GATE = { x: 206, y: 228 };
+
+    // Obstacle-free indoor vertical lanes that strictly clear Table 0/2 (x<=134), Table 4/5 (x=174..246), Table 1/3 (x>=286)
+    const LEFT_LANE = 156;
+    const RIGHT_LANE = 264;
+    // Obstacle-free indoor horizontal corridors (above tables, below all tables / above counter queue, and counter pickup lane)
+    const CORRIDORS_Y = [376, 598, 656];
 
     const pushPt = (x, y) => {
       const last = pts[pts.length - 1];
@@ -1204,7 +1482,7 @@ export class GameEngine {
     let curX = fromX;
     let curY = fromY;
 
-    // 1. Leave terrace cleanly through terrace gate onto pink path
+    // 1. Leave terrace cleanly through terrace gate onto outdoor path
     if (fromTerrace && !toTerrace) {
       pushPt(TERRACE_GATE.x, TERRACE_GATE.y);
       pushPt(ARCH_OUT.x, ARCH_OUT.y);
@@ -1219,11 +1497,15 @@ export class GameEngine {
       curX = ARCH_IN.x;
       curY = ARCH_IN.y;
     } else if (!fromOutdoor && toOutdoor) {
-      // Navigate indoor aisle to archway approach without cutting across tables
-      const aisleX = curX < 185 ? 204 : 274;
-      if (Math.abs(curY - ARCH_IN.y) > 40) {
-        pushPt(aisleX, curY > 640 ? 662 : curY > 540 ? 548 : 434);
-        pushPt(ARCH_IN.x, 434);
+      // Navigate indoor obstacle-free vertical lane up to y=376, then archway (NEVER clips Table 4!)
+      const laneX = curX < 210 ? LEFT_LANE : RIGHT_LANE;
+      if (curY > 395) {
+        if (Math.abs(curX - laneX) > 16) {
+          const exitY = curY > 580 ? 598 : curY < 410 ? 376 : curY;
+          pushPt(curX, exitY);
+          pushPt(laneX, exitY);
+        }
+        pushPt(laneX, 376);
       }
       pushPt(ARCH_IN.x, ARCH_IN.y);
       pushPt(ARCH_OUT.x, ARCH_OUT.y);
@@ -1239,24 +1521,46 @@ export class GameEngine {
       curY = TERRACE_GATE.y;
     }
 
-    // 4. Indoor obstacle avoidance around dining tables using clean horizontal & vertical corridors
-    if (!toOutdoor && curY >= WALL_Y) {
-      const corridorsY = [434, 548, 662, 786];
-      const nearestY = (y) =>
-        corridorsY.reduce((best, c) => (Math.abs(c - y) < Math.abs(best - y) ? c : best), corridorsY[0]);
-      const startRow = nearestY(curY);
-      const endRow = nearestY(toY);
+    // 4. Outdoor delivery lane routing (y < 118)
+    if (toOutdoor && toY < 118 && curY >= 118) {
+      pushPt(ARCH_OUT.x, 128);
+      pushPt(toX, 118);
+      curX = toX;
+      curY = 118;
+    }
 
-      if (Math.abs(curX - toX) > 45 || Math.abs(startRow - endRow) > 50) {
-        // Choose vertical lane that avoids center table 4 (x=210, y=548)
-        const laneX = toX < 175 ? 168 : toX > 245 ? 256 : curX < 210 ? 168 : 256;
-        pushPt(curX, startRow);
-        if (Math.abs(startRow - endRow) > 10) {
-          pushPt(laneX, startRow);
-          pushPt(laneX, endRow);
+    // 5. Indoor obstacle-free routing around ALL 6 dining tables (including Table 4 & Table 5!)
+    if (!toOutdoor && curY >= WALL_Y) {
+      const clampedToY = Math.min(toY, 660); // Waiters/customers never clip into the Service Counter
+      const nearestRow = (y) =>
+        CORRIDORS_Y.reduce((best, c) => (Math.abs(c - y) < Math.abs(best - y) ? c : best), CORRIDORS_Y[0]);
+
+      const inTableBand = (y) => y > 392 && y < 588;
+      const crossesCenterTable =
+        (curX < 170 && toX > 250) ||
+        (curX > 250 && toX < 170) ||
+        (Math.abs(curX - 210) < 42 && Math.abs(toX - 210) < 42 && Math.abs(curY - clampedToY) > 36);
+
+      if (inTableBand(curY) || inTableBand(clampedToY) || crossesCenterTable) {
+        const startLane = curX < 210 ? LEFT_LANE : RIGHT_LANE;
+        const endLane = toX < 210 ? LEFT_LANE : RIGHT_LANE;
+        const transferRow = nearestRow((curY + clampedToY) * 0.5);
+
+        if (inTableBand(curY)) {
+          pushPt(startLane, curY);
         }
-        pushPt(toX, endRow);
+        if (startLane !== endLane) {
+          pushPt(startLane, transferRow);
+          pushPt(endLane, transferRow);
+        } else if (Math.abs(curY - clampedToY) > 32) {
+          pushPt(endLane, clampedToY);
+        }
+        if (inTableBand(clampedToY)) {
+          pushPt(endLane, clampedToY);
+        }
       }
+      pushPt(toX, clampedToY);
+      return pts;
     }
 
     pushPt(toX, toY);
@@ -1270,28 +1574,87 @@ export class GameEngine {
     return tableIdx < this.tablesUnlocked;
   }
 
-  _findFreeSeat() {
-    const free = [];
+  _findFreeSeat(preferKind = 'auto') {
+    const freeWalkups = [];
+    for (let i = 0; i < WALKUP_SLOTS.length; i++) {
+      const occupied = this.customers.some(
+        (c) => c.customerKind === 'walkup' && c.walkupSlotIdx === i && c.state !== 'leaving'
+      );
+      if (!occupied) freeWalkups.push({ kind: 'walkup', walkupSlotIdx: i });
+    }
+
+    const freeTables = [];
     for (let t = 0; t < TABLE_LAYOUT.length; t++) {
       if (!this._isTableActive(t)) continue;
       const tbl = TABLE_LAYOUT[t];
       for (let s = 0; s < tbl.seats.length; s++) {
-        const occupied = this.customers.some((c) => c.tableIdx === t && c.seatIdx === s && c.state !== 'leaving');
-        if (!occupied) free.push({ tableIdx: t, seatIdx: s });
+        const occupied = this.customers.some(
+          (c) => c.customerKind === 'table' && c.tableIdx === t && c.seatIdx === s && c.state !== 'leaving'
+        );
+        if (!occupied) freeTables.push({ kind: 'table', tableIdx: t, seatIdx: s });
       }
     }
-    if (!free.length) return null;
-    return free[Math.floor(this.rng() * free.length)];
+
+    if (preferKind === 'walkup' && freeWalkups.length > 0) {
+      return freeWalkups[Math.floor(this.rng() * freeWalkups.length)];
+    }
+    if (preferKind === 'table' && freeTables.length > 0) {
+      return freeTables[Math.floor(this.rng() * freeTables.length)];
+    }
+
+    // Balance walk-up counter queue (~45% chance when available) + dining tables
+    if (freeWalkups.length > 0 && (freeTables.length === 0 || this.rng() < 0.45)) {
+      return freeWalkups[Math.floor(this.rng() * freeWalkups.length)];
+    }
+    if (freeTables.length > 0) {
+      return freeTables[Math.floor(this.rng() * freeTables.length)];
+    }
+    if (freeWalkups.length > 0) {
+      return freeWalkups[Math.floor(this.rng() * freeWalkups.length)];
+    }
+    return null;
   }
 
-  spawnCustomer({ immediateSeat = false } = {}) {
-    const slot = this._findFreeSeat();
+  _pickRecipeForBreed(breed) {
+    const availableRecipes = this.getAvailableRecipes();
+    const favAvailable = availableRecipes.find((r) => r.id === breed.favRecipe);
+    const featuredAvailable = availableRecipes.filter((r) => this.featuredMenu.includes(r.id));
+    if (favAvailable && this.rng() < 0.38) return favAvailable;
+    if (featuredAvailable.length > 0 && this.rng() < 0.45) {
+      return featuredAvailable[Math.floor(this.rng() * featuredAvailable.length)];
+    }
+    return availableRecipes[Math.floor(this.rng() * availableRecipes.length)];
+  }
+
+  spawnCustomer({ immediateSeat = false, forceKind = 'auto' } = {}) {
+    const slot = this._findFreeSeat(forceKind);
     if (!slot) return null;
 
-    const tbl = TABLE_LAYOUT[slot.tableIdx];
-    const seat = tbl.seats[slot.seatIdx];
-    const targetX = tbl.x + seat.dx;
-    const targetY = tbl.y + seat.dy;
+    let targetX;
+    let targetY;
+    let seatSide = 'top';
+    let seatFacing = 'front';
+    let tableIdx = -1;
+    let seatIdx = -1;
+    let walkupSlotIdx = -1;
+
+    if (slot.kind === 'walkup') {
+      const ws = WALKUP_SLOTS[slot.walkupSlotIdx];
+      targetX = ws.x;
+      targetY = ws.y;
+      walkupSlotIdx = slot.walkupSlotIdx;
+      seatSide = 'walkup';
+      seatFacing = 'front';
+    } else {
+      const tbl = TABLE_LAYOUT[slot.tableIdx];
+      const seat = tbl.seats[slot.seatIdx];
+      targetX = tbl.x + seat.dx;
+      targetY = tbl.y + seat.dy;
+      tableIdx = slot.tableIdx;
+      seatIdx = slot.seatIdx;
+      seatSide = seat.side;
+      seatFacing = seat.facing || 'front';
+    }
 
     const isVip = this.totalDishesServed >= 2 && this.rng() < this.getVipChance();
     const vipBreeds = CAT_BREEDS.filter((b) => b.isVip);
@@ -1300,20 +1663,8 @@ export class GameEngine {
       ? vipBreeds[Math.floor(this.rng() * vipBreeds.length)]
       : regularBreeds[Math.floor(this.rng() * regularBreeds.length)];
 
-    const availableRecipes = this.getAvailableRecipes();
-    // 38% chance for cat to crave their favorite dish if available; otherwise slight bias toward Featured Menu!
-    const favAvailable = availableRecipes.find((r) => r.id === breed.favRecipe);
-    const featuredAvailable = availableRecipes.filter((r) => this.featuredMenu.includes(r.id));
-    let recipe;
-    if (favAvailable && this.rng() < 0.38) {
-      recipe = favAvailable;
-    } else if (featuredAvailable.length > 0 && this.rng() < 0.45) {
-      recipe = featuredAvailable[Math.floor(this.rng() * featuredAvailable.length)];
-    } else {
-      recipe = availableRecipes[Math.floor(this.rng() * availableRecipes.length)];
-    }
+    const recipe = this._pickRecipeForBreed(breed);
 
-    // Multi-quantity orders (1x–4x like References 1 & 2) ramp in naturally after early onboarding
     let qty = 1;
     if (!immediateSeat && (this.level >= 2 || this.totalDishesServed >= 4)) {
       const roll = this.rng();
@@ -1324,20 +1675,25 @@ export class GameEngine {
     }
 
     const startX = immediateSeat ? targetX : ARCHWAY_POS.x + (this.rng() * 18 - 9);
-    const startY = immediateSeat ? targetY : 24;
+    const startY = immediateSeat ? targetY : 124;
     const waypoints = immediateSeat ? [] : this._buildPath(startX, startY, targetX, targetY);
 
+    const id = this.nextCustomerId++;
     const customer = {
-      id: this.nextCustomerId++,
+      id,
+      entitySeed: 500 + id * 19,
+      customerKind: slot.kind, // 'table' | 'walkup' | 'delivery'
       breedId: breed.id,
       isVip: Boolean(breed.isVip),
       vipCravingTimer: breed.isVip ? 22 : 0,
       vipCravingMax: breed.isVip ? 22 : 0,
-      tableIdx: slot.tableIdx,
-      seatIdx: slot.seatIdx,
-      seatSide: seat.side,
-      seatFacing: seat.facing || 'front',
-      facing: immediateSeat ? seat.facing || 'front' : 'front',
+      tableIdx,
+      seatIdx,
+      walkupSlotIdx,
+      deliverySlotIdx: -1,
+      seatSide,
+      seatFacing,
+      facing: immediateSeat ? seatFacing : 'front',
       x: startX,
       y: startY,
       targetX,
@@ -1353,10 +1709,73 @@ export class GameEngine {
       servedFresh: false,
       bounce: 0,
       patienceWave: this.rng() * Math.PI * 2,
+      stuckTimer: 0,
+      lastX: startX,
+      lastY: startY,
     };
 
     this.customers.push(customer);
     return customer;
+  }
+
+  spawnDeliveryRider() {
+    const freeSlots = [];
+    for (let i = 0; i < DELIVERY_SLOTS.length; i++) {
+      const occupied = this.customers.some(
+        (c) => c.customerKind === 'delivery' && c.deliverySlotIdx === i && c.state !== 'leaving'
+      );
+      if (!occupied) freeSlots.push(i);
+    }
+    if (!freeSlots.length) return null;
+
+    const slotIdx = freeSlots[Math.floor(this.rng() * freeSlots.length)];
+    const ds = DELIVERY_SLOTS[slotIdx];
+    const regularBreeds = CAT_BREEDS.filter((b) => !b.isVip);
+    const breed = regularBreeds[Math.floor(this.rng() * regularBreeds.length)];
+    const recipe = this._pickRecipeForBreed(breed);
+    const qty = this.level >= 2 && this.rng() < 0.55 ? 2 : 1;
+
+    const id = this.nextCustomerId++;
+    const rider = {
+      id,
+      entitySeed: 900 + id * 23,
+      customerKind: 'delivery',
+      breedId: breed.id,
+      isVip: false,
+      vipCravingTimer: 0,
+      vipCravingMax: 0,
+      tableIdx: -1,
+      seatIdx: -1,
+      walkupSlotIdx: -1,
+      deliverySlotIdx: slotIdx,
+      scooterColor: ds.scooterColor,
+      helmetColor: ds.helmetColor,
+      seatSide: 'delivery',
+      seatFacing: slotIdx === 0 ? 'right' : 'left',
+      facing: slotIdx === 0 ? 'right' : 'left',
+      x: ds.spawnX,
+      y: ds.y,
+      targetX: ds.x,
+      targetY: ds.y,
+      waypoints: [{ x: ds.x, y: ds.y }],
+      state: 'walking_in',
+      recipeId: recipe.id,
+      isFavoriteOrder: recipe.id === breed.favRecipe,
+      qty,
+      remainingQty: qty,
+      eatTimer: 0,
+      servedGolden: false,
+      servedFresh: false,
+      bounce: 0,
+      patienceWave: this.rng() * Math.PI * 2,
+      stuckTimer: 0,
+      lastX: ds.spawnX,
+      lastY: ds.y,
+    };
+
+    this.phoneRingTimer = 1.4;
+    this.customers.push(rider);
+    return rider;
   }
 
   tapCookingStation(stationId) {
@@ -1368,30 +1787,48 @@ export class GameEngine {
     }
 
     const layout = STATION_LAYOUT[st.slot];
+    const activeSlot = st.cookSlots.find((sl) => sl.orderId !== null);
 
-    if (st.activeOrderId) {
-      st.sizzleTaps += 1;
-      st.cookProgress = Math.min(1, st.cookProgress + 0.34);
+    if (activeSlot) {
+      activeSlot.sizzleTaps += 1;
+      activeSlot.cookProgress = Math.min(1, activeSlot.cookProgress + 0.34);
       st.chefBounce = 1.1;
+
+      const chef = this.chefs.find((ch) => ch.id === activeSlot.chefId);
+      if (chef) {
+        chef.bounce = 1.0;
+        chef.cookProgress = activeSlot.cookProgress;
+      }
+
       this.recordCozyFlow(1);
       this.pushEffect({
         kind: 'tap_ring',
         scene: 'bistro',
         x: layout.x,
-        y: layout.y + 8,
-        color: st.sizzleTaps >= 3 ? '#FFD24D' : '#FFF7CE',
+        y: layout.y + 4,
+        color: activeSlot.sizzleTaps >= 3 ? '#FFD24D' : '#FFF7CE',
         age: 0,
         duration: 0.42,
       });
-      if (st.sizzleTaps >= 3 && !st.isGolden) {
-        st.isGolden = true;
+      this.pushEffect({
+        kind: 'steam_puff',
+        scene: 'bistro',
+        x: layout.x + (this.rng() * 14 - 7),
+        y: layout.y - 16,
+        age: 0,
+        duration: 0.75,
+      });
+
+      if (activeSlot.sizzleTaps >= 3 && !activeSlot.isGolden) {
+        activeSlot.isGolden = true;
+        if (chef) chef.cookIsGolden = true;
         this.goldenDishesCooked += 1;
         this._recordQuestProgress('sizzle_golden', 1);
         this.pushEffect({
           kind: 'coin_float',
           scene: 'bistro',
           x: layout.x,
-          y: layout.y - 42,
+          y: layout.y - 36,
           text: '✨ +125% GOLDEN!',
           age: 0,
           duration: 1.25,
@@ -1402,16 +1839,17 @@ export class GameEngine {
           kind: 'sparkle',
           scene: 'bistro',
           x: layout.x,
-          y: layout.y - 26,
+          y: layout.y - 22,
           color: '#FFD24D',
           age: 0,
           duration: 0.55,
         });
-        this.emit('sizzleTap', { stationId, taps: st.sizzleTaps });
+        this.emit('sizzleTap', { stationId, taps: activeSlot.sizzleTaps });
       }
+      this._syncStationSummary(st);
       this.boostCharge = Math.min(100, this.boostCharge + 3);
       if (this.tutorialStep === 0) this.tutorialStep = 1;
-      return { action: 'sizzle', stationId, isGolden: st.isGolden, cookProgress: st.cookProgress };
+      return { action: 'sizzle', stationId, isGolden: activeSlot.isGolden, cookProgress: activeSlot.cookProgress };
     }
 
     st.chefBounce = 0.8;
@@ -1436,13 +1874,19 @@ export class GameEngine {
       return { action: 'prioritize', customerId };
     }
     if (c.state === 'cooking') {
-      const st = this.stations.find((s) => s.activeOrderId === c.id);
+      const st = this.stations.find((s) => s.cookSlots.some((sl) => sl.orderId === c.id));
       if (st) return this.tapCookingStation(st.id);
+
+      // Bug fix #17: provide cozy cheer feedback when dish is on counter or being carried by chef/waiter
+      this.recordCozyFlow(1);
+      this.pushEffect({ kind: 'heart', scene: 'bistro', x: c.x, y: c.y - 26, age: 0, duration: 0.75 });
+      this._recordQuestProgress('pet_friends', 1);
+      this.emit('customerTap', { customerId, state: 'en_route' });
+      return { action: 'cheer_delivery', customerId };
     }
     if (c.state === 'eating') {
       c.eatTimer = Math.max(0.15, c.eatTimer - 0.6);
       this.recordCozyFlow(1);
-      // Petting a happy dining cat drops a bonus coin into the Tip Jar!
       this.tipJarCoins = Math.min(
         this.getTipJarCap(),
         this.tipJarCoins + Math.max(2, Math.round(3 * this.getCoinMultiplier() * this.getTipRateMultiplier()))
@@ -1463,7 +1907,7 @@ export class GameEngine {
       kind: 'coin_float',
       scene: this.activeScene,
       x: WORLD_W / 2,
-      y: this.activeScene === 'bistro' ? 460 : 190,
+      y: this.activeScene === 'bistro' ? 660 : 210,
       text: '✨ COZY x2 HAPPY HOUR! ✨',
       age: 0,
       duration: 1.6,
@@ -1486,6 +1930,7 @@ export class GameEngine {
     if (!st.unlocked) {
       st.unlocked = true;
       st.level = 1;
+      this._syncChefRoster();
       this.addXp(25);
       if (layout) {
         this.pushEffect({ kind: 'sparkle', scene: 'bistro', x: layout.x, y: layout.y - 16, color: '#F4C65D', age: 0, duration: 0.85 });
@@ -1494,7 +1939,6 @@ export class GameEngine {
     } else {
       st.level = Math.min(STATION_MAX_LEVEL, st.level + 1);
       this.addXp(15);
-      // Check for newly reached Cat Snack Bar station milestones (Lv 10 / 25 / 50 / 75 / 100)
       const msInfo = getStationMilestoneInfo(st.level);
       const prevClaimed = this.claimedStationMilestones[stationId] || 0;
       if (msInfo.achievedCount > prevClaimed) {
@@ -1583,9 +2027,10 @@ export class GameEngine {
       if (this.waiters.length < this.waiterLevel + 1) {
         const idx = this.waiters.length;
         const breed = CAT_BREEDS[(idx + 2) % 8].id;
-        const homeX = WAITER_HOME_XS[idx] ?? 104 + idx * 52;
+        const homeX = WAITER_HOME_XS[idx % WAITER_HOME_XS.length] ?? 104 + idx * 52;
         this.waiters.push(this._createWaiter(idx, breed, homeX, WAITER_HOME_Y));
       }
+      this._syncChefRoster();
       this.emit('helperUpgraded', { helperId, level: this.waiterLevel });
     } else if (helperId === 'tip_jar') {
       this.tipJarLevel += 1;
@@ -1704,7 +2149,6 @@ export class GameEngine {
     if (!this.canPrestige()) return null;
     const earnedAcorns = this.getPendingAcorns();
 
-    // Preserve permanent collections, cosmetics, decor, mastery, and prestige meta-state!
     const kept = {
       ambiance: this.ambiance,
       gems: this.gems,
@@ -1744,7 +2188,12 @@ export class GameEngine {
     this.wokGamesPlayed = kept.wokGamesPlayed;
     this.tutorialStep = 2;
 
-    // Apply Grand Opening Nest Egg starting coin bonus!
+    // Bug fix #8: regenerate initial quests & crates AFTER restoring perks/season/decor multipliers
+    this.crateOrders = [];
+    this.quests = [];
+    this._ensureCrateOrders();
+    this._ensureQuests();
+
     this.coins = 65 + (this.prestigePerks.head_start || 0) * 120;
 
     const season = this.getCurrentSeason();
@@ -1788,7 +2237,7 @@ export class GameEngine {
       if (this.coins >= cost) {
         return { icon: '🍳', text: `Unlock ${def.shortName} now!`, action: 'drawer', sheet: 'upgrades', subTab: 'stations' };
       }
-      return { icon: '🍳', text: `Next: Unlock ${def.shortName} (${cost} 🐾)`, action: 'drawer', sheet: 'upgrades', subTab: 'stations' };
+      return { icon: '🍳', text: `Next: Unlock ${def.shortName} (${formatNumber(cost)} 🐾)`, action: 'drawer', sheet: 'upgrades', subTab: 'stations' };
     }
     const nextDecor = DECOR_ITEMS.find((d) => !this.unlockedDecor.includes(d.id) && this.coins >= d.costCoins);
     if (nextDecor) {
@@ -1805,7 +2254,7 @@ export class GameEngine {
     if (availRecs.length >= 2 && this.featuredMenu.length < Math.min(3, availRecs.length)) {
       return { icon: '🍽️', text: 'Set Today’s Featured Menu for synergy bonuses!', action: 'drawer', sheet: 'quests', subTab: 'menu' };
     }
-    return { icon: '✨', text: 'Tap counters to Sizzle Golden Dishes & build Cozy Flow!', action: 'none' };
+    return { icon: '✨', text: 'Tap kitchen stations to Sizzle Golden Dishes & build Cozy Flow!', action: 'none' };
   }
 
   _buildCrateOrder() {
@@ -1877,42 +2326,82 @@ export class GameEngine {
     return true;
   }
 
-  // --- Core Simulation Loop ---
+  // --- Core Hybrid Chef + Waiter Relay Simulation ---
+
+  _getStationWorkPos(station, slotIdx = 0) {
+    const lay = STATION_LAYOUT[station.slot];
+    if (lay.workSlots && lay.workSlots[slotIdx]) {
+      return { x: lay.workSlots[slotIdx].x, y: lay.workSlots[slotIdx].y, facing: lay.workFacing || 'front' };
+    }
+    return { x: lay.workX, y: lay.workY, facing: lay.workFacing || 'front' };
+  }
+
+  _findFreeCounterSlot(preferredX = 210) {
+    const free = this.counterSlots.filter((s) => !s.item && !s.reservedByChefId);
+    if (!free.length) return null;
+    free.sort((a, b) => Math.abs(a.x - preferredX) - Math.abs(b.x - preferredX));
+    return free[0];
+  }
 
   _assignOrderToStation(customer) {
     if (customer.state !== 'waiting') return false;
     const rec = RECIPES[customer.recipeId];
     if (!rec) return false;
-    const st = this.stations.find((s) => s.id === rec.stationId && s.unlocked && !s.activeOrderId && !s.readyOrder);
+    const st = this.stations.find((s) => s.id === rec.stationId && s.unlocked);
     if (!st) return false;
 
-    st.activeOrderId = customer.id;
-    st.activeRecipeId = customer.recipeId;
-    st.cookProgress = 0;
-    st.sizzleTaps = 0;
-    st.isGolden = false;
+    const freeCookSlot = st.cookSlots.find((sl) => sl.orderId === null && sl.chefId === null);
+    if (!freeCookSlot) return false;
 
-    // Atomic ingredient consumption for Farm-Fresh bonus; non-blocking basic supply fallback if out of stock
+    // Pick closest available kitchen chef (idle or returning)
+    const availChefs = this.chefs.filter((ch) => ch.state === 'idle' || ch.state === 'returning');
+    if (!availChefs.length) return false;
+
+    const workPos = this._getStationWorkPos(st, freeCookSlot.slotIdx);
+    availChefs.sort((a, b) => Math.hypot(a.x - workPos.x, a.y - workPos.y) - Math.hypot(b.x - workPos.x, b.y - workPos.y));
+    const chef = availChefs[0];
+
+    // Atomic reservation of order, station cook slot, and chef
+    freeCookSlot.orderId = customer.id;
+    freeCookSlot.recipeId = customer.recipeId;
+    freeCookSlot.chefId = chef.id;
+    freeCookSlot.cookProgress = 0;
+    freeCookSlot.sizzleTaps = 0;
+    freeCookSlot.isGolden = false;
+
     if ((this.pantry[rec.cropId] || 0) > 0) {
       this.pantry[rec.cropId] -= 1;
-      st.isFarmFresh = true;
+      freeCookSlot.isFarmFresh = true;
       delete this.pantryShortages[rec.cropId];
     } else {
-      st.isFarmFresh = false;
+      freeCookSlot.isFarmFresh = false;
       this.pantryShortages[rec.cropId] = true;
     }
 
     const speedFactor = 1 + (st.level - 1) * 0.1 + this.getCookSpeedBonus() + (this.boostTimer > 0 ? 0.45 : 0);
-    st.cookDuration = Math.max(0.75, rec.cookTime / speedFactor);
+    freeCookSlot.cookDuration = Math.max(0.75, rec.cookTime / speedFactor);
+    this._syncStationSummary(st);
+
     customer.state = 'cooking';
+    chef.state = 'to_station';
+    chef.stationId = st.id;
+    chef.cookSlotIdx = freeCookSlot.slotIdx;
+    chef.orderId = customer.id;
+    chef.counterSlotId = null;
+    chef.cookProgress = 0;
+    chef.cookIsGolden = false;
+    chef.stuckTimer = 0;
+    chef.waypoints = this._buildKitchenPath(chef.x, chef.y, workPos.x, workPos.y);
     return true;
   }
 
   _assignWaitingOrders() {
-    for (const c of this.customers) {
-      if (c.state === 'waiting') {
-        this._assignOrderToStation(c);
-      }
+    // Prioritize walk-up counter & VIP customers slightly, then FIFO
+    const waiting = this.customers
+      .filter((c) => c.state === 'waiting')
+      .sort((a, b) => (b.isVip ? 1 : 0) - (a.isVip ? 1 : 0) || a.id - b.id);
+    for (const c of waiting) {
+      this._assignOrderToStation(c);
     }
   }
 
@@ -1945,6 +2434,68 @@ export class GameEngine {
     return entity.waypoints.length === 0;
   }
 
+  _checkStuckRecovery(entity, dt, destX, destY, isKitchen = false) {
+    const moved = Math.hypot(entity.x - (entity.lastX ?? entity.x), entity.y - (entity.lastY ?? entity.y));
+    entity.lastX = entity.x;
+    entity.lastY = entity.y;
+    if (moved < 0.25 && entity.waypoints && entity.waypoints.length > 0) {
+      entity.stuckTimer = (entity.stuckTimer || 0) + dt;
+      if (entity.stuckTimer > 3.5) {
+        entity.stuckTimer = 0;
+        entity.waypoints = isKitchen
+          ? this._buildKitchenPath(entity.x, entity.y, destX, destY)
+          : this._buildPath(entity.x, entity.y, destX, destY);
+        if (entity.waypoints.length > 0) {
+          // Gently nudge toward next waypoint to break any deadlock
+          const wp = entity.waypoints[0];
+          entity.x = wp.x;
+          entity.y = wp.y;
+          entity.waypoints.shift();
+        }
+      }
+    } else {
+      entity.stuckTimer = 0;
+    }
+  }
+
+  _applyWorkerSeparation(workers, minDist, minX, maxX, minY, maxY, dt) {
+    for (let i = 0; i < workers.length; i++) {
+      for (let j = i + 1; j < workers.length; j++) {
+        const a = workers[i];
+        const b = workers[j];
+        if (a.state === 'cooking' || b.state === 'cooking') continue;
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 0.01 && dist < minDist) {
+          const push = ((minDist - dist) / minDist) * 28 * dt;
+          const nx = dx / dist;
+          const ny = dy / dist;
+          a.x = Math.max(minX, Math.min(maxX, a.x - nx * push));
+          a.y = Math.max(minY, Math.min(maxY, a.y - ny * push));
+          b.x = Math.max(minX, Math.min(maxX, b.x + nx * push));
+          b.y = Math.max(minY, Math.min(maxY, b.y + ny * push));
+        }
+      }
+    }
+  }
+
+  _releaseCookSlot(stationId, slotIdx) {
+    const st = this.stations.find((s) => s.id === stationId);
+    if (!st) return;
+    const sl = st.cookSlots[slotIdx];
+    if (sl) {
+      sl.orderId = null;
+      sl.recipeId = null;
+      sl.chefId = null;
+      sl.cookProgress = 0;
+      sl.sizzleTaps = 0;
+      sl.isGolden = false;
+      sl.isFarmFresh = false;
+    }
+    this._syncStationSummary(st);
+  }
+
   _completeServing(customer, { isGolden, isFarmFresh }) {
     const prevMastery = getRecipeMasteryStars(this.recipeServed[customer.recipeId] || 0);
     this.recipeServed[customer.recipeId] = (this.recipeServed[customer.recipeId] || 0) + 1;
@@ -1965,34 +2516,33 @@ export class GameEngine {
     const cravingBonusCoins = cravingFulfilled ? Math.round(price * vipBonusMult) : 0;
 
     if (remainingAfter > 0) {
-      // Multi-quantity order: cat enjoys the first portion and waits for the rest!
       customer.state = 'waiting';
       customer.bounce = 0.85;
     } else {
       this.catVisits[customer.breedId] = (this.catVisits[customer.breedId] || 0) + 1;
       customer.state = 'eating';
-      customer.eatTimer = 2.4;
+      customer.eatTimer = customer.customerKind === 'delivery' ? 0.9 : customer.customerKind === 'walkup' ? 1.5 : 2.4;
       customer.vipCravingTimer = 0;
       customer.servedGolden = isGolden;
       customer.servedFresh = isFarmFresh;
       customer.bounce = 1.0;
     }
 
-    // Favorite Dish bonus tip into the Honey-Paw Tip Jar!
     const tipRate = (customer.isFavoriteOrder ? 0.35 : 0.15) * this.getTipRateMultiplier();
     const tipAdded = Math.max(2, Math.round(price * tipRate));
     this.tipJarCoins = Math.min(this.getTipJarCap(), this.tipJarCoins + tipAdded);
 
     const totalPayout = price + cravingBonusCoins;
+    const fmt = formatNumber(totalPayout);
     const label = cravingFulfilled
-      ? `👑 +${totalPayout}`
+      ? `👑 +${fmt}`
       : isGolden
-        ? `+${price} ✨`
+        ? `+${fmt} ✨`
         : customer.isFavoriteOrder
-          ? `+${price} 💕`
+          ? `+${fmt} 💕`
           : isFarmFresh
-            ? `+${price} 🌱`
-            : `+${price}`;
+            ? `+${fmt} 🌱`
+            : `+${fmt}`;
 
     this.addCoins(totalPayout, customer.x, customer.y - 26, 'bistro', label);
     const arcCount = isGolden || customer.isVip ? 4 : 2;
@@ -2057,6 +2607,7 @@ export class GameEngine {
     this.time += dt;
 
     if (this.boostTimer > 0) this.boostTimer = Math.max(0, this.boostTimer - dt);
+    if (this.phoneRingTimer > 0) this.phoneRingTimer = Math.max(0, this.phoneRingTimer - dt);
     if (this.weatherBonusTimer > 0) this.weatherBonusTimer = Math.max(0, this.weatherBonusTimer - dt);
     if (this.compostCooldown > 0) this.compostCooldown = Math.max(0, this.compostCooldown - dt);
     if (this.wokCooldown > 0) this.wokCooldown = Math.max(0, this.wokCooldown - dt);
@@ -2177,11 +2728,8 @@ export class GameEngine {
           for (const cid of unlocked) {
             if ((this.pantry[cid] || 0) < (this.pantry[lowest] || 0)) lowest = cid;
           }
-          empty.cropId = lowest;
-          empty.progress = 0.05;
-          empty.watered = false;
-          empty.golden = this.rng() < 0.06 + this.getDecorBonuses().goldenChanceBonus;
-          empty.bounce = 0.75;
+          // Bug fix #18: route auto-replant through interactPlot so sparkles & plant events fire
+          this.interactPlot(empty.id, { preferAction: 'plant', fromHelper: true, seedOverride: lowest });
           buddy.bounce = 0.7;
           return;
         }
@@ -2215,27 +2763,182 @@ export class GameEngine {
   }
 
   _dispatchReadyOrders() {
-    for (const st of this.stations) {
-      if (!st.readyOrder || st.readyOrder.claimedByWaiterId) continue;
-      const customer = this.customers.find((c) => c.id === st.readyOrder.customerId && c.state !== 'leaving');
+    for (const slot of this.counterSlots) {
+      if (!slot.item || slot.item.claimedByWaiterId) continue;
+      const customer = this.customers.find((c) => c.id === slot.item.customerId && c.state !== 'leaving');
       if (!customer) {
-        st.readyOrder = null;
+        slot.item = null;
         continue;
       }
-      const layout = STATION_LAYOUT[st.slot];
-      // Pick closest idle waiter so pickup is snappy and never duplicated
-      const idleWaiters = this.waiters.filter((w) => w.state === 'idle');
+      const idleWaiters = this.waiters.filter((w) => w.state === 'idle' || w.state === 'returning');
       if (!idleWaiters.length) continue;
       idleWaiters.sort(
-        (a, b) => Math.hypot(a.x - layout.pickupX, a.y - layout.pickupY) - Math.hypot(b.x - layout.pickupX, b.y - layout.pickupY)
+        (a, b) => Math.hypot(a.x - slot.x, a.y - slot.waiterPickupY) - Math.hypot(b.x - slot.x, b.y - slot.waiterPickupY)
       );
       const waiter = idleWaiters[0];
-      st.readyOrder.claimedByWaiterId = waiter.id;
+      slot.item.claimedByWaiterId = waiter.id;
       waiter.state = 'to_pickup';
-      waiter.stationId = st.id;
+      waiter.counterSlotId = slot.id;
       waiter.orderId = customer.id;
-      waiter.waypoints = this._buildPath(waiter.x, waiter.y, layout.pickupX, layout.pickupY);
+      waiter.stuckTimer = 0;
+      waiter.waypoints = this._buildPath(waiter.x, waiter.y, slot.x, slot.waiterPickupY);
     }
+  }
+
+  _tickChefs(dt) {
+    const chefSpeed = 148 + this.waiterLevel * 18 + (this.boostTimer > 0 ? 40 : 0);
+
+    for (const chef of this.chefs) {
+      if (chef.bounce > 0) chef.bounce = Math.max(0, chef.bounce - dt * 3.5);
+
+      if (chef.state === 'to_station') {
+        const st = this.stations.find((s) => s.id === chef.stationId);
+        const cookSlot = st?.cookSlots[chef.cookSlotIdx];
+        const customer = this.customers.find((c) => c.id === chef.orderId && c.state !== 'leaving');
+        if (!st || !cookSlot || cookSlot.chefId !== chef.id || !customer) {
+          if (st) this._releaseCookSlot(st.id, chef.cookSlotIdx);
+          chef.state = 'returning';
+          chef.stationId = null;
+          chef.orderId = null;
+          chef.waypoints = this._buildKitchenPath(chef.x, chef.y, chef.homeX, chef.homeY);
+          continue;
+        }
+        const workPos = this._getStationWorkPos(st, chef.cookSlotIdx);
+        this._checkStuckRecovery(chef, dt, workPos.x, workPos.y, true);
+        const arrived = this._stepAlongWaypoints(chef, chefSpeed, dt);
+        if (arrived) {
+          chef.x = workPos.x;
+          chef.y = workPos.y;
+          chef.facing = workPos.facing;
+          chef.state = 'cooking';
+          chef.steamTimer = 0.25;
+        }
+      } else if (chef.state === 'cooking') {
+        const st = this.stations.find((s) => s.id === chef.stationId);
+        const cookSlot = st?.cookSlots[chef.cookSlotIdx];
+        const customer = this.customers.find((c) => c.id === chef.orderId && c.state !== 'leaving');
+        if (!st || !cookSlot || cookSlot.chefId !== chef.id || !customer) {
+          if (st) this._releaseCookSlot(st.id, chef.cookSlotIdx);
+          chef.state = 'returning';
+          chef.stationId = null;
+          chef.orderId = null;
+          chef.cookProgress = 0;
+          chef.waypoints = this._buildKitchenPath(chef.x, chef.y, chef.homeX, chef.homeY);
+          continue;
+        }
+
+        cookSlot.cookProgress = Math.min(1, cookSlot.cookProgress + dt / cookSlot.cookDuration);
+        chef.cookProgress = cookSlot.cookProgress;
+        chef.cookIsGolden = cookSlot.isGolden;
+        this._syncStationSummary(st);
+
+        // Animated cooking steam puff particles
+        chef.steamTimer -= dt;
+        if (chef.steamTimer <= 0) {
+          chef.steamTimer = 0.55 + this.rng() * 0.35;
+          const lay = STATION_LAYOUT[st.slot];
+          this.pushEffect({
+            kind: 'steam_puff',
+            scene: 'bistro',
+            x: lay.x + (this.rng() * 18 - 9),
+            y: lay.y - 14,
+            age: 0,
+            duration: 0.85,
+          });
+        }
+
+        if (cookSlot.cookProgress >= 1) {
+          // Pick up finished dish & release station slot
+          chef.carryingRecipeId = cookSlot.recipeId;
+          chef.carryingGolden = cookSlot.isGolden;
+          chef.carryingFresh = cookSlot.isFarmFresh;
+          chef.cookProgress = 0;
+          chef.cookIsGolden = false;
+          chef.bounce = 0.7;
+          st.chefBounce = 0.75;
+          this._releaseCookSlot(st.id, chef.cookSlotIdx);
+          chef.stationId = null;
+
+          const freeCounter = this._findFreeCounterSlot(chef.x);
+          if (freeCounter) {
+            freeCounter.reservedByChefId = chef.id;
+            chef.counterSlotId = freeCounter.id;
+            chef.state = 'to_counter';
+            chef.stuckTimer = 0;
+            chef.waypoints = this._buildKitchenPath(chef.x, chef.y, freeCounter.x, freeCounter.chefDropY);
+          } else {
+            chef.state = 'wait_counter';
+          }
+        }
+      } else if (chef.state === 'wait_counter') {
+        const customer = this.customers.find((c) => c.id === chef.orderId && c.state !== 'leaving');
+        if (!customer) {
+          chef.carryingRecipeId = null;
+          chef.orderId = null;
+          chef.state = 'returning';
+          chef.waypoints = this._buildKitchenPath(chef.x, chef.y, chef.homeX, chef.homeY);
+          continue;
+        }
+        const freeCounter = this._findFreeCounterSlot(chef.x);
+        if (freeCounter) {
+          freeCounter.reservedByChefId = chef.id;
+          chef.counterSlotId = freeCounter.id;
+          chef.state = 'to_counter';
+          chef.stuckTimer = 0;
+          chef.waypoints = this._buildKitchenPath(chef.x, chef.y, freeCounter.x, freeCounter.chefDropY);
+        }
+      } else if (chef.state === 'to_counter') {
+        const slot = this.counterSlots[chef.counterSlotId];
+        if (!slot || slot.reservedByChefId !== chef.id) {
+          chef.state = 'wait_counter';
+          chef.counterSlotId = null;
+          continue;
+        }
+        this._checkStuckRecovery(chef, dt, slot.x, slot.chefDropY, true);
+        const arrived = this._stepAlongWaypoints(chef, chefSpeed, dt);
+        if (arrived) {
+          slot.reservedByChefId = null;
+          const customer = this.customers.find((c) => c.id === chef.orderId && c.state !== 'leaving');
+          if (customer && chef.carryingRecipeId) {
+            slot.item = {
+              customerId: customer.id,
+              recipeId: chef.carryingRecipeId,
+              isGolden: chef.carryingGolden,
+              isFarmFresh: chef.carryingFresh,
+              claimedByWaiterId: null,
+              placedAt: this.time,
+            };
+            this.pushEffect({
+              kind: 'steam_puff',
+              scene: 'bistro',
+              x: slot.x,
+              y: slot.y - 8,
+              age: 0,
+              duration: 0.65,
+            });
+          }
+          chef.carryingRecipeId = null;
+          chef.carryingGolden = false;
+          chef.carryingFresh = false;
+          chef.orderId = null;
+          chef.counterSlotId = null;
+          chef.bounce = 0.55;
+          chef.state = 'returning';
+          chef.waypoints = this._buildKitchenPath(chef.x, chef.y, chef.homeX, chef.homeY);
+        }
+      } else if (chef.state === 'returning') {
+        this._checkStuckRecovery(chef, dt, chef.homeX, chef.homeY, true);
+        const arrived = this._stepAlongWaypoints(chef, chefSpeed, dt);
+        if (arrived) {
+          chef.x = chef.homeX;
+          chef.y = chef.homeY;
+          chef.facing = 'front';
+          chef.state = 'idle';
+        }
+      }
+    }
+
+    this._applyWorkerSeparation(this.chefs, 26, 102, 318, 744, 910, dt);
   }
 
   _tickBistro(dt) {
@@ -2243,20 +2946,32 @@ export class GameEngine {
     if (this.spawnTimer <= 0) {
       this.spawnCustomer();
       const activeTableCount = this.tablesUnlocked + (this.terraceUnlocked ? 2 : 0);
-      this.spawnTimer = Math.max(1.2, 3.4 - activeTableCount * 0.25);
+      this.spawnTimer = Math.max(1.2, 3.2 - activeTableCount * 0.22);
+    }
+
+    // Delivery scooter riders on the top blue lane
+    this.deliverySpawnTimer -= dt;
+    if (this.deliverySpawnTimer <= 0) {
+      this.spawnDeliveryRider();
+      this.deliverySpawnTimer = 6.5 + this.rng() * 4.5;
     }
 
     for (let i = this.customers.length - 1; i >= 0; i--) {
       const c = this.customers[i];
       if (c.bounce > 0) c.bounce = Math.max(0, c.bounce - dt * 3.5);
-      // Optional VIP Craving bonus timer (never makes them angry or leave when it expires!)
       if (c.isVip && (c.state === 'waiting' || c.state === 'cooking') && c.vipCravingTimer > 0) {
         c.vipCravingTimer = Math.max(0, c.vipCravingTimer - dt);
       }
       if (c.state === 'walking_in' || c.state === 'leaving') {
-        const speed = 104;
+        const speed = c.customerKind === 'delivery' ? 140 : 108;
         if (!c.waypoints || c.waypoints.length === 0) {
-          c.waypoints = this._buildPath(c.x, c.y, c.targetX, c.targetY);
+          c.waypoints =
+            c.customerKind === 'delivery'
+              ? [{ x: c.targetX, y: c.targetY }]
+              : this._buildPath(c.x, c.y, c.targetX, c.targetY);
+        }
+        if (c.customerKind !== 'delivery') {
+          this._checkStuckRecovery(c, dt, c.targetX, c.targetY, false);
         }
         const arrived = this._stepAlongWaypoints(c, speed, dt);
         if (arrived) {
@@ -2274,9 +2989,16 @@ export class GameEngine {
         c.eatTimer -= dt;
         if (c.eatTimer <= 0) {
           c.state = 'leaving';
-          c.targetX = ARCHWAY_POS.x + (this.rng() * 14 - 7);
-          c.targetY = 18;
-          c.waypoints = this._buildPath(c.x, c.y, c.targetX, c.targetY);
+          if (c.customerKind === 'delivery') {
+            const ds = DELIVERY_SLOTS[c.deliverySlotIdx] || DELIVERY_SLOTS[0];
+            c.targetX = ds.exitX;
+            c.targetY = ds.y;
+            c.waypoints = [{ x: ds.exitX, y: ds.y }];
+          } else {
+            c.targetX = ARCHWAY_POS.x + (this.rng() * 14 - 7);
+            c.targetY = 116;
+            c.waypoints = this._buildPath(c.x, c.y, c.targetX, c.targetY);
+          }
         }
       }
     }
@@ -2286,76 +3008,63 @@ export class GameEngine {
       if ((this.pantry[cid] || 0) > 0) delete this.pantryShortages[cid];
     }
 
-    this._assignWaitingOrders();
-
     for (const st of this.stations) {
       if (st.chefBounce > 0) st.chefBounce = Math.max(0, st.chefBounce - dt * 3.5);
       if (st.upgradeGlow > 0) st.upgradeGlow = Math.max(0, st.upgradeGlow - dt * 1.4);
-      if (!st.unlocked || !st.activeOrderId) continue;
-
-      const customer = this.customers.find((c) => c.id === st.activeOrderId && c.state !== 'leaving');
-      if (!customer) {
-        st.activeOrderId = null;
-        st.activeRecipeId = null;
-        st.cookProgress = 0;
-        continue;
-      }
-
-      st.cookProgress = Math.min(1, st.cookProgress + dt / st.cookDuration);
-      if (st.cookProgress >= 1) {
-        st.readyOrder = {
-          customerId: customer.id,
-          recipeId: customer.recipeId,
-          isGolden: st.isGolden,
-          isFarmFresh: st.isFarmFresh,
-          claimedByWaiterId: null,
-        };
-        st.activeOrderId = null;
-        st.activeRecipeId = null;
-        st.cookProgress = 0;
-        st.sizzleTaps = 0;
-        st.isGolden = false;
-        st.isFarmFresh = false;
-        st.chefBounce = 0.75;
-      }
     }
 
+    // 1. Kitchen Chefs claim waiting orders, cook at U-shaped stations, and plate onto Horizontal Service Counter
+    this._assignWaitingOrders();
+    this._tickChefs(dt);
+
+    // 2. Front-of-House Waiters claim plated items from Horizontal Service Counter and serve customers
     this._dispatchReadyOrders();
 
-    const waiterSpeed = 165 + this.waiterLevel * 26 + (this.boostTimer > 0 ? 45 : 0);
+    const waiterSpeed = 172 + this.waiterLevel * 26 + (this.boostTimer > 0 ? 45 : 0);
     for (const w of this.waiters) {
       if (w.bounce > 0) w.bounce = Math.max(0, w.bounce - dt * 3.5);
 
       if (w.state === 'to_pickup') {
-        const st = this.stations.find((s) => s.id === w.stationId);
-        if (!st || !st.readyOrder || st.readyOrder.claimedByWaiterId !== w.id) {
+        const slot = this.counterSlots[w.counterSlotId];
+        if (!slot || !slot.item || slot.item.claimedByWaiterId !== w.id) {
           w.state = 'returning';
-          w.stationId = null;
+          w.counterSlotId = null;
           w.orderId = null;
           w.waypoints = this._buildPath(w.x, w.y, w.homeX, w.homeY);
           continue;
         }
+        this._checkStuckRecovery(w, dt, slot.x, slot.waiterPickupY, false);
         const arrived = this._stepAlongWaypoints(w, waiterSpeed, dt);
         if (arrived) {
-          const ready = st.readyOrder;
-          st.readyOrder = null;
+          const ready = slot.item;
+          slot.item = null;
           const target = this.customers.find((c) => c.id === ready.customerId && c.state !== 'leaving');
           if (!target) {
             w.state = 'returning';
-            w.stationId = null;
+            w.counterSlotId = null;
             w.orderId = null;
             w.waypoints = this._buildPath(w.x, w.y, w.homeX, w.homeY);
             continue;
           }
           w.state = 'to_customer';
-          w.stationId = null;
+          w.counterSlotId = null;
           w.orderId = target.id;
           w.carryingRecipeId = ready.recipeId;
           w.carryingGolden = ready.isGolden;
           w.carryingFresh = ready.isFarmFresh;
           w.bounce = 0.65;
-          const serveY = target.seatSide === 'bottom' ? target.y + 18 : target.y - 12;
-          w.waypoints = this._buildPath(w.x, w.y, target.x, serveY);
+          w.stuckTimer = 0;
+
+          const serveX = target.x;
+          const serveY =
+            target.customerKind === 'walkup'
+              ? 652
+              : target.customerKind === 'delivery'
+                ? target.y + 24
+                : target.seatSide === 'bottom'
+                  ? target.y + 18
+                  : target.y - 12;
+          w.waypoints = this._buildPath(w.x, w.y, serveX, serveY);
         }
       } else if (w.state === 'to_customer') {
         const target = this.customers.find((c) => c.id === w.orderId && c.state !== 'leaving');
@@ -2366,6 +3075,13 @@ export class GameEngine {
           w.waypoints = this._buildPath(w.x, w.y, w.homeX, w.homeY);
           continue;
         }
+        const destY =
+          target.customerKind === 'walkup'
+            ? 652
+            : target.customerKind === 'delivery'
+              ? target.y + 24
+              : target.y;
+        this._checkStuckRecovery(w, dt, target.x, destY, false);
         const arrived = this._stepAlongWaypoints(w, waiterSpeed, dt);
         if (arrived) {
           this._completeServing(target, {
@@ -2378,20 +3094,21 @@ export class GameEngine {
           w.carryingFresh = false;
           w.orderId = null;
           w.bounce = 0.7;
+          w.stuckTimer = 0;
           w.waypoints = this._buildPath(w.x, w.y, w.homeX, w.homeY);
         }
       } else if (w.state === 'returning') {
-        // Immediately pick up another ready order instead of wasting a trip home if one is waiting!
-        const waitingStation = this.stations.find((s) => s.readyOrder && !s.readyOrder.claimedByWaiterId);
-        if (waitingStation) {
-          const lay = STATION_LAYOUT[waitingStation.slot];
-          waitingStation.readyOrder.claimedByWaiterId = w.id;
+        const waitingSlot = this.counterSlots.find((s) => s.item && !s.item.claimedByWaiterId);
+        if (waitingSlot) {
+          waitingSlot.item.claimedByWaiterId = w.id;
           w.state = 'to_pickup';
-          w.stationId = waitingStation.id;
-          w.orderId = waitingStation.readyOrder.customerId;
-          w.waypoints = this._buildPath(w.x, w.y, lay.pickupX, lay.pickupY);
+          w.counterSlotId = waitingSlot.id;
+          w.orderId = waitingSlot.item.customerId;
+          w.stuckTimer = 0;
+          w.waypoints = this._buildPath(w.x, w.y, waitingSlot.x, waitingSlot.waiterPickupY);
           continue;
         }
+        this._checkStuckRecovery(w, dt, w.homeX, w.homeY, false);
         const arrived = this._stepAlongWaypoints(w, waiterSpeed, dt);
         if (arrived) {
           w.x = w.homeX;
@@ -2402,14 +3119,69 @@ export class GameEngine {
       }
     }
 
-    // Stuck-state recovery watchdog: ensure no 'cooking' customer is ever orphaned
+    this._applyWorkerSeparation(this.waiters, 22, 24, WORLD_W - 24, 96, 660, dt);
+
+    // Anti-deadlock & stuck-state watchdog across stations, counter slots, chefs, waiters, and customers
+    this._runIntegrityWatchdog();
+  }
+
+  _runIntegrityWatchdog() {
+    // 1. Release orphaned counter reservations
+    for (const slot of this.counterSlots) {
+      if (slot.reservedByChefId) {
+        const chef = this.chefs.find(
+          (ch) => ch.id === slot.reservedByChefId && ch.state === 'to_counter' && ch.counterSlotId === slot.id
+        );
+        if (!chef) slot.reservedByChefId = null;
+      }
+      if (slot.item) {
+        const custAlive = this.customers.some((c) => c.id === slot.item.customerId && c.state !== 'leaving');
+        if (!custAlive) {
+          slot.item = null;
+        } else if (slot.item.claimedByWaiterId) {
+          const waiterOk = this.waiters.some(
+            (w) => w.id === slot.item.claimedByWaiterId && w.state === 'to_pickup' && w.counterSlotId === slot.id
+          );
+          if (!waiterOk) slot.item.claimedByWaiterId = null;
+        }
+      }
+    }
+
+    // 2. Release orphaned station cook slots
+    for (const st of this.stations) {
+      let changed = false;
+      for (const sl of st.cookSlots) {
+        if (sl.orderId !== null) {
+          const chefOk = this.chefs.some(
+            (ch) =>
+              ch.id === sl.chefId &&
+              (ch.state === 'to_station' || ch.state === 'cooking') &&
+              ch.stationId === st.id &&
+              ch.cookSlotIdx === sl.slotIdx
+          );
+          const custOk = this.customers.some((c) => c.id === sl.orderId && c.state !== 'leaving');
+          if (!chefOk || !custOk) {
+            sl.orderId = null;
+            sl.recipeId = null;
+            sl.chefId = null;
+            sl.cookProgress = 0;
+            sl.sizzleTaps = 0;
+            sl.isGolden = false;
+            sl.isFarmFresh = false;
+            changed = true;
+          }
+        }
+      }
+      if (changed) this._syncStationSummary(st);
+    }
+
+    // 3. Recover any orphaned 'cooking' customers back to 'waiting'
     for (const c of this.customers) {
       if (c.state === 'cooking') {
-        const hasStation = this.stations.some(
-          (s) => s.activeOrderId === c.id || (s.readyOrder && s.readyOrder.customerId === c.id)
-        );
+        const hasChef = this.chefs.some((ch) => ch.orderId === c.id);
+        const hasCounter = this.counterSlots.some((s) => s.item && s.item.customerId === c.id);
         const hasWaiter = this.waiters.some((w) => w.orderId === c.id);
-        if (!hasStation && !hasWaiter) {
+        if (!hasChef && !hasCounter && !hasWaiter) {
           c.state = 'waiting';
         }
       }
@@ -2433,7 +3205,6 @@ export class GameEngine {
     const elapsedSec = Math.min(maxCapSec, Math.max(0, Number(elapsedSecRaw) || 0));
     if (elapsedSec < 15) return null;
 
-    // 1. Advance planted crops honoring hats, decor, season & prestige growth bonuses!
     const growthMult = this.getGrowthMultiplier();
     let cropsRipened = 0;
     for (const p of this.plots) {
@@ -2444,7 +3215,6 @@ export class GameEngine {
       if (p.progress >= 1) cropsRipened++;
     }
 
-    // 2. Sprout Helper offline harvest catch-up into pantry!
     let cropsHarvestedOffline = 0;
     const helperPower = (this.helpers.pip.level || 0) + (this.helpers.mochi_sprout.level || 0) * 1.6;
     if (helperPower > 0 && elapsedSec >= 60) {
@@ -2461,7 +3231,6 @@ export class GameEngine {
       }
     }
 
-    // 3. Fair idle bistro earnings + fill Tip Jar
     const unlockedStationCount = this.stations.filter((s) => s.unlocked).length;
     const avgStationLv =
       this.stations.filter((s) => s.unlocked).reduce((acc, s) => acc + s.level, 0) / Math.max(1, unlockedStationCount);
@@ -2492,12 +3261,12 @@ export class GameEngine {
     return summary;
   }
 
-  // --- Save / Load Serialization (Supports v1, v2, v3, and v4 revision seamlessly!) ---
+  // --- Save / Load Serialization (Supports v1, v2, v3, v4/rev5 seamlessly!) ---
 
   serialize() {
     return {
       v: 3,
-      revision: 4,
+      revision: 5,
       savedAt: Date.now(),
       ambiance: this.ambiance,
       coins: Number.isFinite(this.coins) ? Math.max(0, Math.floor(this.coins)) : 0,
@@ -2562,6 +3331,17 @@ export class GameEngine {
       return Number.isFinite(n) && n >= 0 ? n : fallback;
     };
 
+    const maxNumericSuffix = (arr, prefix) => {
+      let maxId = 0;
+      for (const item of arr) {
+        if (typeof item?.id === 'string' && item.id.startsWith(prefix)) {
+          const num = parseInt(item.id.slice(prefix.length), 10);
+          if (Number.isFinite(num) && num > maxId) maxId = num;
+        }
+      }
+      return maxId;
+    };
+
     if (data.ambiance && AMBIANCE_MODES.some((m) => m.id === data.ambiance)) {
       this.ambiance = data.ambiance;
     }
@@ -2590,7 +3370,7 @@ export class GameEngine {
     this.waiterLevel = Math.max(1, Math.floor(safeNonNeg(data.waiterLevel, 1)));
     while (this.waiters.length < this.waiterLevel + 1) {
       const idx = this.waiters.length;
-      const homeX = WAITER_HOME_XS[idx] ?? 104 + idx * 52;
+      const homeX = WAITER_HOME_XS[idx % WAITER_HOME_XS.length] ?? 104 + idx * 52;
       this.waiters.push(this._createWaiter(idx, CAT_BREEDS[(idx + 2) % 8].id, homeX, WAITER_HOME_Y));
     }
     if (Array.isArray(data.unlockedHats)) {
@@ -2674,24 +3454,59 @@ export class GameEngine {
         }
       }
     }
+    this._syncChefRoster();
 
     if (data.helpers?.pip) this.helpers.pip.level = Math.floor(safeNonNeg(data.helpers.pip.level, 0));
     if (data.helpers?.mochi_sprout) this.helpers.mochi_sprout.level = Math.floor(safeNonNeg(data.helpers.mochi_sprout.level, 0));
 
-    if (Array.isArray(data.crateOrders) && data.crateOrders.length > 0) {
-      this.crateOrders = data.crateOrders;
-      this.nextCrateId = this.crateOrders.length + 10;
-    } else {
-      this.crateOrders = [];
-    }
+    // Bug fixes #2 & #3: strictly validate crateOrders & quests and compute collision-free next IDs
+    const validCrates = Array.isArray(data.crateOrders)
+      ? data.crateOrders
+          .filter(
+            (c) =>
+              c &&
+              typeof c.id === 'string' &&
+              Array.isArray(c.items) &&
+              c.items.length > 0 &&
+              c.items.every((it) => it && CROPS[it.cropId] && Number.isFinite(Number(it.qty)) && Number(it.qty) > 0)
+          )
+          .map((c) => ({
+            id: c.id,
+            title: typeof c.title === 'string' && c.title ? c.title : 'Neighbor Crate',
+            items: c.items.map((it) => ({ cropId: it.cropId, qty: Math.max(1, Math.floor(Number(it.qty))) })),
+            rewardCoins: Math.max(1, Math.floor(safeNonNeg(c.rewardCoins, 40))),
+            rewardGems: Math.max(1, Math.floor(safeNonNeg(c.rewardGems, 2))),
+            xp: Math.max(1, Math.floor(safeNonNeg(c.xp, 28))),
+          }))
+      : [];
+    this.crateOrders = validCrates.slice(0, 3);
+    this.nextCrateId = Math.max(1, maxNumericSuffix(this.crateOrders, 'crate_') + 1);
     this._ensureCrateOrders();
 
-    if (Array.isArray(data.quests) && data.quests.length > 0) {
-      this.quests = data.quests;
-      this.nextQuestId = this.quests.length + 10;
-    } else {
-      this.quests = [];
-    }
+    const validQuestTypes = new Set(QUEST_TEMPLATES.map((t) => t.type));
+    const validQuests = Array.isArray(data.quests)
+      ? data.quests
+          .filter(
+            (q) =>
+              q &&
+              typeof q.id === 'string' &&
+              validQuestTypes.has(q.type) &&
+              Number.isFinite(Number(q.target)) &&
+              Number(q.target) > 0
+          )
+          .map((q) => ({
+            id: q.id,
+            type: q.type,
+            icon: typeof q.icon === 'string' ? q.icon : '🎯',
+            title: typeof q.title === 'string' && q.title ? q.title : 'Cozy Quest',
+            progress: Math.min(Math.floor(Number(q.target)), Math.floor(safeNonNeg(q.progress, 0))),
+            target: Math.max(1, Math.floor(Number(q.target))),
+            rewardCoins: Math.max(1, Math.floor(safeNonNeg(q.rewardCoins, 45))),
+            rewardGems: Math.max(1, Math.floor(safeNonNeg(q.rewardGems, 2))),
+          }))
+      : [];
+    this.quests = validQuests.slice(0, 3);
+    this.nextQuestId = Math.max(1, maxNumericSuffix(this.quests, 'quest_') + 1);
     this._ensureQuests();
 
     if (data.savedAt && Number(data.savedAt) > 0 && now > Number(data.savedAt)) {

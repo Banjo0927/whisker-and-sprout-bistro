@@ -4,6 +4,40 @@ using WhiskerSprout.Data;
 
 namespace WhiskerSprout.Core
 {
+    public enum CustomerKind
+    {
+        Table,
+        WalkUp,
+        DeliveryScooter
+    }
+
+    public enum CustomerFsmState
+    {
+        WalkingIn,
+        Waiting,
+        Cooking,
+        Eating,
+        Leaving
+    }
+
+    public enum ChefFsmState
+    {
+        Idle,
+        ToStation,
+        Cooking,
+        WaitCounter,
+        ToCounter,
+        Returning
+    }
+
+    public enum WaiterFsmState
+    {
+        Idle,
+        ToPickup,
+        ToCustomer,
+        Returning
+    }
+
     [Serializable]
     public sealed class PlotState
     {
@@ -17,17 +51,100 @@ namespace WhiskerSprout.Core
     }
 
     [Serializable]
+    public sealed class StationCookSlotState
+    {
+        public int slotIdx;
+        public int orderId;
+        public string recipeId;
+        public string chefId;
+        public float cookProgress;
+        public float cookDuration = 3.4f;
+        public int sizzleTaps;
+        public bool isGolden;
+        public bool isFarmFresh;
+    }
+
+    [Serializable]
     public sealed class StationState
     {
         public string id;
         public bool unlocked;
         public int level = 1;
+        public int capacity = 1;
         public int activeCustomerId;
         public float cookProgress;
         public float cookDuration = 3.4f;
         public int sizzleTaps;
         public bool isGolden;
         public bool isFarmFresh;
+        public List<StationCookSlotState> cookSlots = new List<StationCookSlotState>();
+    }
+
+    [Serializable]
+    public sealed class CounterItemState
+    {
+        public int customerId;
+        public string recipeId;
+        public bool isGolden;
+        public bool isFarmFresh;
+        public string claimedByWaiterId;
+    }
+
+    [Serializable]
+    public sealed class CounterSlotState
+    {
+        public int id;
+        public float x;
+        public float y;
+        public string reservedByChefId;
+        public CounterItemState item;
+    }
+
+    [Serializable]
+    public sealed class CustomerState
+    {
+        public int id;
+        public CustomerKind kind;
+        public string breedId;
+        public bool isVip;
+        public float vipCravingTimer;
+        public int slotIndex;
+        public CustomerFsmState state;
+        public string recipeId;
+        public bool isFavoriteOrder;
+        public int qty = 1;
+        public int remainingQty = 1;
+        public float moveTimer;
+        public float eatTimer;
+    }
+
+    [Serializable]
+    public sealed class KitchenChefState
+    {
+        public string id;
+        public ChefFsmState state = ChefFsmState.Idle;
+        public string stationId;
+        public int cookSlotIdx;
+        public int counterSlotId = -1;
+        public int orderId;
+        public string carryingRecipeId;
+        public bool carryingGolden;
+        public bool carryingFresh;
+        public float cookProgress;
+        public float travelTimer;
+    }
+
+    [Serializable]
+    public sealed class WaiterState
+    {
+        public string id;
+        public WaiterFsmState state = WaiterFsmState.Idle;
+        public int counterSlotId = -1;
+        public int orderId;
+        public string carryingRecipeId;
+        public bool carryingGolden;
+        public bool carryingFresh;
+        public float travelTimer;
     }
 
     [Serializable]
@@ -51,6 +168,7 @@ namespace WhiskerSprout.Core
     public sealed class BistroSaveData
     {
         public int v = 3;
+        public int revision = 5;
         public long savedAtUnixMs;
         public int ambiance;
         public double coins;
@@ -87,11 +205,15 @@ namespace WhiskerSprout.Core
     }
 
     /// <summary>
-    /// Pure C# simulation engine for Whisker &amp; Sprout: Cozy Farm Bistro.
-    /// Decoupled from MonoBehaviour for fast Unity EditMode unit tests and clean MVC separation.
+    /// Pure C# simulation engine for Whisker &amp; Sprout: Cozy Farm Bistro (v5 U-Shaped Kitchen &amp; Hybrid Relay).
+    /// Decoupled from MonoBehaviour for deterministic EditMode unit tests and clean MVC separation.
     /// </summary>
     public sealed class BistroGameEngine
     {
+        private const int CounterSlotCount = 5;
+        private const int WalkUpSlotCount = 3;
+        private const int DeliverySlotCount = 2;
+
         public AmbianceMode Ambiance { get; private set; } = AmbianceMode.Day;
         public double Coins { get; private set; } = 65;
         public int Gems { get; private set; } = 12;
@@ -104,6 +226,7 @@ namespace WhiskerSprout.Core
 
         public float BoostCharge { get; private set; } = 55f;
         public float BoostTimer { get; private set; }
+        public float PhoneRingTimer { get; private set; }
         public int ComboCount { get; private set; }
         public float ComboTimer { get; private set; }
         private float _comboDecayTick;
@@ -127,7 +250,13 @@ namespace WhiskerSprout.Core
         public readonly List<string> FeaturedMenu = new List<string>();
         public readonly List<PlotState> Plots = new List<PlotState>();
         public readonly List<StationState> Stations = new List<StationState>();
+        public readonly List<CounterSlotState> CounterSlots = new List<CounterSlotState>();
+        public readonly List<KitchenChefState> Chefs = new List<KitchenChefState>();
+        public readonly List<WaiterState> Waiters = new List<WaiterState>();
+        public readonly List<CustomerState> Customers = new List<CustomerState>();
+
         public readonly Dictionary<string, int> Pantry = new Dictionary<string, int>();
+        public readonly Dictionary<string, bool> PantryShortages = new Dictionary<string, bool>();
         public readonly Dictionary<string, int> CatVisits = new Dictionary<string, int>();
         public readonly Dictionary<string, int> RecipeServed = new Dictionary<string, int>();
         public readonly Dictionary<string, int> PrestigePerks = new Dictionary<string, int>();
@@ -138,6 +267,7 @@ namespace WhiskerSprout.Core
         public event Action OnStateChanged;
         public event Action<int> OnLevelUp;
         public event Action<string, int, bool> OnCropHarvested;
+        public event Action<string, int, bool, bool> OnDishServed;
         public event Action<string> OnDecorUnlocked;
         public event Action<string, StationMilestoneDef> OnStationMilestone;
         public event Action OnTerraceUnlocked;
@@ -145,6 +275,9 @@ namespace WhiskerSprout.Core
         public event Action<OfflineSummary> OnOfflineProgressReady;
 
         private readonly Func<double> _rng;
+        private int _nextCustomerId = 1;
+        private float _spawnTimer = 0.7f;
+        private float _deliverySpawnTimer = 2.4f;
 
         public BistroGameEngine(Func<double> rng = null)
         {
@@ -165,6 +298,7 @@ namespace WhiskerSprout.Core
             GoldenDishesCooked = 0;
             BoostCharge = 55f;
             BoostTimer = 0f;
+            PhoneRingTimer = 0f;
             ComboCount = 0;
             ComboTimer = 0f;
             _comboDecayTick = 0f;
@@ -181,6 +315,9 @@ namespace WhiskerSprout.Core
             SeasonIndex = 0;
             PrestigeCount = 0;
             PendingWelcomeBack = null;
+            _nextCustomerId = 1;
+            _spawnTimer = 0.7f;
+            _deliverySpawnTimer = 2.4f;
 
             UnlockedHats.Clear();
             UnlockedHats.Add("none");
@@ -191,6 +328,7 @@ namespace WhiskerSprout.Core
             FeaturedMenu.Add("carrot_juice");
 
             Pantry.Clear();
+            PantryShortages.Clear();
             foreach (var crop in GameCatalog.Crops) Pantry[crop.id] = 0;
             Pantry["carrot"] = 4;
             Pantry["wheat"] = 2;
@@ -233,15 +371,81 @@ namespace WhiskerSprout.Core
             Stations.Clear();
             foreach (var s in GameCatalog.Stations)
             {
-                Stations.Add(new StationState
+                int cap = Math.Max(1, s.capacity);
+                var st = new StationState
                 {
                     id = s.id,
                     unlocked = s.unlockedByDefault,
                     level = 1,
-                });
+                    capacity = cap,
+                };
+                for (int i = 0; i < cap; i++)
+                {
+                    st.cookSlots.Add(new StationCookSlotState { slotIdx = i });
+                }
+                Stations.Add(st);
             }
 
+            CounterSlots.Clear();
+            for (int i = 0; i < CounterSlotCount; i++)
+            {
+                CounterSlots.Add(new CounterSlotState { id = i, x = 106f + i * 52f, y = 696f });
+            }
+
+            Chefs.Clear();
+            Chefs.Add(new KitchenChefState { id = "chef_0" });
+            Chefs.Add(new KitchenChefState { id = "chef_1" });
+
+            Waiters.Clear();
+            Waiters.Add(new WaiterState { id = "waiter_0" });
+            Waiters.Add(new WaiterState { id = "waiter_1" });
+
+            Customers.Clear();
+            SpawnCustomer(immediateSeat: true, preferKind: CustomerKind.WalkUp);
+            SpawnCustomer(immediateSeat: true, preferKind: CustomerKind.Table);
+
             OnStateChanged?.Invoke();
+        }
+
+        private void SyncChefRoster()
+        {
+            int unlockedCount = 0;
+            foreach (var st in Stations) if (st.unlocked) unlockedCount++;
+            int desired = Math.Min(4, Math.Max(2, 1 + (unlockedCount + 1) / 2 + (WaiterLevel >= 3 ? 1 : 0)));
+            while (Chefs.Count < desired)
+            {
+                Chefs.Add(new KitchenChefState { id = $"chef_{Chefs.Count}" });
+            }
+        }
+
+        private static void SyncStationSummary(StationState st)
+        {
+            StationCookSlotState busy = null;
+            foreach (var sl in st.cookSlots)
+            {
+                if (sl.orderId > 0)
+                {
+                    busy = sl;
+                    break;
+                }
+            }
+            if (busy != null)
+            {
+                st.activeCustomerId = busy.orderId;
+                st.cookProgress = busy.cookProgress;
+                st.cookDuration = busy.cookDuration;
+                st.sizzleTaps = busy.sizzleTaps;
+                st.isGolden = busy.isGolden;
+                st.isFarmFresh = busy.isFarmFresh;
+            }
+            else
+            {
+                st.activeCustomerId = 0;
+                st.cookProgress = 0f;
+                st.sizzleTaps = 0;
+                st.isGolden = false;
+                st.isFarmFresh = false;
+            }
         }
 
         // --- Computed Multipliers ---
@@ -259,7 +463,7 @@ namespace WhiskerSprout.Core
 
         public void RecordCozyFlow(int steps = 1)
         {
-            ComboCount = Math.Min(20, ComboCount + steps);
+            ComboCount = Math.Min(20, ComboCount + Math.Max(1, steps));
             ComboTimer = 9.0f;
             _comboDecayTick = 0f;
         }
@@ -275,6 +479,18 @@ namespace WhiskerSprout.Core
             float boost = BoostTimer > 0f ? 2f : 1f;
             float lv = 1f + (Level - 1) * 0.08f;
             return (1f + hat + decor + synergy + season) * (1f + prestige) * boost * lv;
+        }
+
+        public int GetActiveBoostPercent()
+        {
+            return (int)Math.Round(GetCoinMultiplier() * GetComboMultiplier() * 100f);
+        }
+
+        public float GetCookSpeedBonus()
+        {
+            float decor = 0f;
+            foreach (var id in UnlockedDecor) decor += GameCatalog.GetDecor(id)?.speedBonus ?? 0f;
+            return decor + GetMenuSynergy().speedBonus;
         }
 
         public float GetGrowthMultiplier()
@@ -297,6 +513,16 @@ namespace WhiskerSprout.Core
         public float GetTipJarCap() => (float)Math.Round(130.0 * Math.Pow(1.65, TipJarLevel - 1));
 
         public int GetPerkLevel(string perkId) => PrestigePerks.TryGetValue(perkId, out int lv) ? lv : 0;
+
+        public float GetStationCookDuration(string stationId, string recipeId = null)
+        {
+            var st = Stations.Find(s => s.id == stationId);
+            var def = GameCatalog.GetStation(stationId);
+            if (st == null || def == null) return 3.4f;
+            var rec = !string.IsNullOrEmpty(recipeId) ? GameCatalog.GetRecipe(recipeId) : GameCatalog.GetRecipe(def.recipes[0]);
+            float speedFactor = 1f + (st.level - 1) * 0.1f + GetCookSpeedBonus() + (BoostTimer > 0f ? 0.45f : 0f);
+            return Math.Max(0.75f, (rec?.cookTime ?? 3.4f) / speedFactor);
+        }
 
         public List<RecipeDef> GetAvailableRecipes()
         {
@@ -337,7 +563,16 @@ namespace WhiskerSprout.Core
             if (isFarmFresh) price *= 1.5;
             if (isGolden) price *= 2.25;
             if (isVip) price *= 2.2;
+            if (double.IsNaN(price) || double.IsInfinity(price)) return 20;
             return Math.Max(1, (int)Math.Round(price));
+        }
+
+        public double AddCoins(double amount)
+        {
+            if (double.IsNaN(amount) || double.IsInfinity(amount) || amount <= 0) return 0;
+            double rounded = Math.Max(1.0, Math.Round(amount));
+            Coins = Math.Max(0, Coins + rounded);
+            return rounded;
         }
 
         public int? GetStationUpgradeCost(string stationId)
@@ -348,7 +583,9 @@ namespace WhiskerSprout.Core
             if (!st.unlocked) return def.unlockCost;
             if (st.level >= GameCatalog.StationMaxLevel) return null;
             double exp = st.level <= 15 ? 1.24 : 1.18;
-            return Math.Max(1, (int)Math.Round(def.baseUpgradeCost * Math.Pow(exp, st.level - 1)));
+            double raw = def.baseUpgradeCost * Math.Pow(exp, st.level - 1);
+            if (double.IsNaN(raw) || double.IsInfinity(raw)) return null;
+            return Math.Max(1, (int)Math.Round(raw));
         }
 
         public bool UpgradeOrUnlockStation(string stationId)
@@ -361,6 +598,7 @@ namespace WhiskerSprout.Core
             {
                 st.unlocked = true;
                 st.level = 1;
+                SyncChefRoster();
                 AddXp(25);
             }
             else
@@ -400,6 +638,7 @@ namespace WhiskerSprout.Core
             if (Coins < bundleCost) return false;
             Coins = Math.Max(0, Coins - bundleCost);
             Pantry[cropId] = (Pantry.TryGetValue(cropId, out int cur) ? cur : 0) + qty;
+            PantryShortages.Remove(cropId);
             OnStateChanged?.Invoke();
             return true;
         }
@@ -419,12 +658,401 @@ namespace WhiskerSprout.Core
             return Math.Min(100, (int)Math.Round((completed * 100.0) / totalSteps));
         }
 
+        // --- Kitchen & Customer Hybrid Relay FSM ---
+
+        public CustomerState SpawnCustomer(bool immediateSeat = false, CustomerKind? preferKind = null)
+        {
+            int maxTableSeats = TablesUnlocked * 3 + (TerraceUnlocked ? 6 : 0);
+            int walkUpsUsed = 0;
+            int tablesUsed = 0;
+            foreach (var existing in Customers)
+            {
+                if (existing.state == CustomerFsmState.Leaving) continue;
+                if (existing.kind == CustomerKind.WalkUp) walkUpsUsed++;
+                else if (existing.kind == CustomerKind.Table) tablesUsed++;
+            }
+
+            CustomerKind kind;
+            if (preferKind == CustomerKind.WalkUp && walkUpsUsed < WalkUpSlotCount) kind = CustomerKind.WalkUp;
+            else if (preferKind == CustomerKind.Table && tablesUsed < maxTableSeats) kind = CustomerKind.Table;
+            else if (walkUpsUsed < WalkUpSlotCount && (tablesUsed >= maxTableSeats || _rng() < 0.45)) kind = CustomerKind.WalkUp;
+            else if (tablesUsed < maxTableSeats) kind = CustomerKind.Table;
+            else return null;
+
+            var avail = GetAvailableRecipes();
+            var rec = avail[(int)Math.Floor(_rng() * avail.Count) % avail.Count];
+            var breed = GameCatalog.CatBreeds[(int)Math.Floor(_rng() * GameCatalog.CatBreeds.Length) % GameCatalog.CatBreeds.Length];
+            int qty = (!immediateSeat && (Level >= 2 || TotalDishesServed >= 4) && _rng() > 0.5) ? 2 : 1;
+
+            var c = new CustomerState
+            {
+                id = _nextCustomerId++,
+                kind = kind,
+                breedId = breed.id,
+                isVip = breed.isVip,
+                vipCravingTimer = breed.isVip ? 22f : 0f,
+                slotIndex = kind == CustomerKind.WalkUp ? walkUpsUsed : tablesUsed,
+                state = immediateSeat ? CustomerFsmState.Waiting : CustomerFsmState.WalkingIn,
+                recipeId = rec.id,
+                isFavoriteOrder = rec.id == breed.favRecipe,
+                qty = qty,
+                remainingQty = qty,
+                moveTimer = immediateSeat ? 0f : 1.1f,
+            };
+            Customers.Add(c);
+            return c;
+        }
+
+        public CustomerState SpawnDeliveryRider()
+        {
+            int activeDeliveries = 0;
+            foreach (var existing in Customers)
+            {
+                if (existing.kind == CustomerKind.DeliveryScooter && existing.state != CustomerFsmState.Leaving) activeDeliveries++;
+            }
+            if (activeDeliveries >= DeliverySlotCount) return null;
+
+            var avail = GetAvailableRecipes();
+            var rec = avail[(int)Math.Floor(_rng() * avail.Count) % avail.Count];
+            var c = new CustomerState
+            {
+                id = _nextCustomerId++,
+                kind = CustomerKind.DeliveryScooter,
+                breedId = "tabby",
+                slotIndex = activeDeliveries,
+                state = CustomerFsmState.WalkingIn,
+                recipeId = rec.id,
+                qty = 1,
+                remainingQty = 1,
+                moveTimer = 0.8f,
+            };
+            PhoneRingTimer = 1.4f;
+            Customers.Add(c);
+            return c;
+        }
+
+        public bool TapCookingStation(string stationId)
+        {
+            var st = Stations.Find(s => s.id == stationId);
+            if (st == null || !st.unlocked) return false;
+            var slot = st.cookSlots.Find(sl => sl.orderId > 0);
+            if (slot == null) return false;
+
+            slot.sizzleTaps++;
+            slot.cookProgress = Math.Min(1f, slot.cookProgress + 0.34f);
+            RecordCozyFlow(1);
+            if (slot.sizzleTaps >= 3 && !slot.isGolden)
+            {
+                slot.isGolden = true;
+                GoldenDishesCooked++;
+            }
+            SyncStationSummary(st);
+            BoostCharge = Math.Min(100f, BoostCharge + 3f);
+            OnStateChanged?.Invoke();
+            return true;
+        }
+
+        private void AssignWaitingOrders()
+        {
+            foreach (var c in Customers)
+            {
+                if (c.state != CustomerFsmState.Waiting) continue;
+                var rec = GameCatalog.GetRecipe(c.recipeId);
+                if (rec == null) continue;
+                var st = Stations.Find(s => s.id == rec.stationId && s.unlocked);
+                if (st == null) continue;
+                var freeSlot = st.cookSlots.Find(sl => sl.orderId == 0 && string.IsNullOrEmpty(sl.chefId));
+                if (freeSlot == null) continue;
+                var chef = Chefs.Find(ch => ch.state == ChefFsmState.Idle || ch.state == ChefFsmState.Returning);
+                if (chef == null) continue;
+
+                freeSlot.orderId = c.id;
+                freeSlot.recipeId = c.recipeId;
+                freeSlot.chefId = chef.id;
+                freeSlot.cookProgress = 0f;
+                freeSlot.cookDuration = GetStationCookDuration(st.id, c.recipeId);
+                freeSlot.sizzleTaps = 0;
+                freeSlot.isGolden = false;
+
+                if (Pantry.TryGetValue(rec.cropId, out int stock) && stock > 0)
+                {
+                    Pantry[rec.cropId] = stock - 1;
+                    freeSlot.isFarmFresh = true;
+                    PantryShortages.Remove(rec.cropId);
+                }
+                else
+                {
+                    freeSlot.isFarmFresh = false;
+                    PantryShortages[rec.cropId] = true;
+                }
+                SyncStationSummary(st);
+
+                c.state = CustomerFsmState.Cooking;
+                chef.state = ChefFsmState.ToStation;
+                chef.stationId = st.id;
+                chef.cookSlotIdx = freeSlot.slotIdx;
+                chef.orderId = c.id;
+                chef.travelTimer = 0.45f;
+            }
+        }
+
+        private void TickKitchenAndRelay(float dt)
+        {
+            _spawnTimer -= dt;
+            if (_spawnTimer <= 0f)
+            {
+                SpawnCustomer();
+                _spawnTimer = Math.Max(1.2f, 3.2f - (TablesUnlocked + (TerraceUnlocked ? 2 : 0)) * 0.22f);
+            }
+
+            _deliverySpawnTimer -= dt;
+            if (_deliverySpawnTimer <= 0f)
+            {
+                SpawnDeliveryRider();
+                _deliverySpawnTimer = 7.5f;
+            }
+
+            for (int i = Customers.Count - 1; i >= 0; i--)
+            {
+                var c = Customers[i];
+                if (c.isVip && (c.state == CustomerFsmState.Waiting || c.state == CustomerFsmState.Cooking) && c.vipCravingTimer > 0f)
+                {
+                    c.vipCravingTimer = Math.Max(0f, c.vipCravingTimer - dt);
+                }
+                if (c.state == CustomerFsmState.WalkingIn || c.state == CustomerFsmState.Leaving)
+                {
+                    c.moveTimer -= dt;
+                    if (c.moveTimer <= 0f)
+                    {
+                        if (c.state == CustomerFsmState.WalkingIn) c.state = CustomerFsmState.Waiting;
+                        else Customers.RemoveAt(i);
+                    }
+                }
+                else if (c.state == CustomerFsmState.Eating)
+                {
+                    c.eatTimer -= dt;
+                    if (c.eatTimer <= 0f)
+                    {
+                        c.state = CustomerFsmState.Leaving;
+                        c.moveTimer = 0.9f;
+                    }
+                }
+            }
+
+            AssignWaitingOrders();
+
+            // Kitchen Chef FSM
+            foreach (var chef in Chefs)
+            {
+                if (chef.state == ChefFsmState.ToStation)
+                {
+                    chef.travelTimer -= dt;
+                    if (chef.travelTimer <= 0f) chef.state = ChefFsmState.Cooking;
+                }
+                else if (chef.state == ChefFsmState.Cooking)
+                {
+                    var st = Stations.Find(s => s.id == chef.stationId);
+                    var sl = st != null && chef.cookSlotIdx < st.cookSlots.Count ? st.cookSlots[chef.cookSlotIdx] : null;
+                    if (st == null || sl == null || sl.chefId != chef.id)
+                    {
+                        chef.state = ChefFsmState.Idle;
+                        chef.orderId = 0;
+                        continue;
+                    }
+                    sl.cookProgress = Math.Min(1f, sl.cookProgress + dt / Math.Max(0.25f, sl.cookDuration));
+                    chef.cookProgress = sl.cookProgress;
+                    SyncStationSummary(st);
+
+                    if (sl.cookProgress >= 1f)
+                    {
+                        chef.carryingRecipeId = sl.recipeId;
+                        chef.carryingGolden = sl.isGolden;
+                        chef.carryingFresh = sl.isFarmFresh;
+                        sl.orderId = 0;
+                        sl.recipeId = null;
+                        sl.chefId = null;
+                        sl.cookProgress = 0f;
+                        sl.sizzleTaps = 0;
+                        sl.isGolden = false;
+                        sl.isFarmFresh = false;
+                        SyncStationSummary(st);
+                        chef.stationId = null;
+
+                        var freeCounter = CounterSlots.Find(cs => cs.item == null && string.IsNullOrEmpty(cs.reservedByChefId));
+                        if (freeCounter != null)
+                        {
+                            freeCounter.reservedByChefId = chef.id;
+                            chef.counterSlotId = freeCounter.id;
+                            chef.state = ChefFsmState.ToCounter;
+                            chef.travelTimer = 0.45f;
+                        }
+                        else
+                        {
+                            chef.state = ChefFsmState.WaitCounter;
+                        }
+                    }
+                }
+                else if (chef.state == ChefFsmState.WaitCounter)
+                {
+                    var freeCounter = CounterSlots.Find(cs => cs.item == null && string.IsNullOrEmpty(cs.reservedByChefId));
+                    if (freeCounter != null)
+                    {
+                        freeCounter.reservedByChefId = chef.id;
+                        chef.counterSlotId = freeCounter.id;
+                        chef.state = ChefFsmState.ToCounter;
+                        chef.travelTimer = 0.45f;
+                    }
+                }
+                else if (chef.state == ChefFsmState.ToCounter)
+                {
+                    chef.travelTimer -= dt;
+                    if (chef.travelTimer <= 0f)
+                    {
+                        var slot = chef.counterSlotId >= 0 && chef.counterSlotId < CounterSlots.Count ? CounterSlots[chef.counterSlotId] : null;
+                        if (slot != null)
+                        {
+                            slot.reservedByChefId = null;
+                            slot.item = new CounterItemState
+                            {
+                                customerId = chef.orderId,
+                                recipeId = chef.carryingRecipeId,
+                                isGolden = chef.carryingGolden,
+                                isFarmFresh = chef.carryingFresh,
+                            };
+                        }
+                        chef.carryingRecipeId = null;
+                        chef.carryingGolden = false;
+                        chef.carryingFresh = false;
+                        chef.orderId = 0;
+                        chef.counterSlotId = -1;
+                        chef.state = ChefFsmState.Returning;
+                        chef.travelTimer = 0.35f;
+                    }
+                }
+                else if (chef.state == ChefFsmState.Returning)
+                {
+                    chef.travelTimer -= dt;
+                    if (chef.travelTimer <= 0f) chef.state = ChefFsmState.Idle;
+                }
+            }
+
+            // Waiter Relay FSM
+            foreach (var slot in CounterSlots)
+            {
+                if (slot.item == null || !string.IsNullOrEmpty(slot.item.claimedByWaiterId)) continue;
+                var w = Waiters.Find(x => x.state == WaiterFsmState.Idle || x.state == WaiterFsmState.Returning);
+                if (w == null) break;
+                slot.item.claimedByWaiterId = w.id;
+                w.state = WaiterFsmState.ToPickup;
+                w.counterSlotId = slot.id;
+                w.orderId = slot.item.customerId;
+                w.travelTimer = 0.35f;
+            }
+
+            foreach (var w in Waiters)
+            {
+                if (w.state == WaiterFsmState.ToPickup)
+                {
+                    w.travelTimer -= dt;
+                    if (w.travelTimer <= 0f)
+                    {
+                        var slot = w.counterSlotId >= 0 && w.counterSlotId < CounterSlots.Count ? CounterSlots[w.counterSlotId] : null;
+                        if (slot?.item == null)
+                        {
+                            w.state = WaiterFsmState.Idle;
+                            w.counterSlotId = -1;
+                            w.orderId = 0;
+                            continue;
+                        }
+                        w.carryingRecipeId = slot.item.recipeId;
+                        w.carryingGolden = slot.item.isGolden;
+                        w.carryingFresh = slot.item.isFarmFresh;
+                        slot.item = null;
+                        w.counterSlotId = -1;
+                        w.state = WaiterFsmState.ToCustomer;
+                        w.travelTimer = 0.55f;
+                    }
+                }
+                else if (w.state == WaiterFsmState.ToCustomer)
+                {
+                    w.travelTimer -= dt;
+                    if (w.travelTimer <= 0f)
+                    {
+                        var cust = Customers.Find(c => c.id == w.orderId && c.state != CustomerFsmState.Leaving);
+                        if (cust != null)
+                        {
+                            CompleteServing(cust, w.carryingGolden, w.carryingFresh);
+                        }
+                        w.carryingRecipeId = null;
+                        w.carryingGolden = false;
+                        w.carryingFresh = false;
+                        w.orderId = 0;
+                        w.state = WaiterFsmState.Returning;
+                        w.travelTimer = 0.35f;
+                    }
+                }
+                else if (w.state == WaiterFsmState.Returning)
+                {
+                    w.travelTimer -= dt;
+                    if (w.travelTimer <= 0f) w.state = WaiterFsmState.Idle;
+                }
+            }
+
+            RunIntegrityWatchdog();
+        }
+
+        private void CompleteServing(CustomerState customer, bool isGolden, bool isFarmFresh)
+        {
+            RecipeServed[customer.recipeId] = (RecipeServed.TryGetValue(customer.recipeId, out int s) ? s : 0) + 1;
+            customer.remainingQty = Math.Max(0, customer.remainingQty - 1);
+
+            int price = GetDishPrice(customer.recipeId, isGolden, isFarmFresh, customer.isVip, includeCombo: true);
+            bool cravingHit = customer.remainingQty == 0 && customer.isVip && customer.vipCravingTimer > 0f;
+            int totalPayout = price + (cravingHit ? (int)Math.Round(price * (0.6f + GetPerkLevel("vip_magnet") * 0.15f)) : 0);
+
+            AddCoins(totalPayout);
+            if (customer.remainingQty == 0 && customer.isVip) Gems += cravingHit ? 2 : 1;
+
+            float tipRate = (customer.isFavoriteOrder ? 0.35f : 0.15f) * GetTipRateMultiplier();
+            TipJarCoins = Math.Min(GetTipJarCap(), TipJarCoins + Math.Max(2f, price * tipRate));
+
+            if (customer.remainingQty > 0)
+            {
+                customer.state = CustomerFsmState.Waiting;
+            }
+            else
+            {
+                CatVisits[customer.breedId] = (CatVisits.TryGetValue(customer.breedId, out int v) ? v : 0) + 1;
+                customer.state = CustomerFsmState.Eating;
+                customer.eatTimer = customer.kind == CustomerKind.DeliveryScooter ? 0.9f : customer.kind == CustomerKind.WalkUp ? 1.5f : 2.4f;
+            }
+
+            TotalDishesServed++;
+            BoostCharge = Math.Min(100f, BoostCharge + 8f);
+            AddXp(GameCatalog.GetRecipe(customer.recipeId)?.xp ?? 12);
+            OnDishServed?.Invoke(customer.recipeId, totalPayout, isGolden, isFarmFresh);
+        }
+
+        private void RunIntegrityWatchdog()
+        {
+            foreach (var c in Customers)
+            {
+                if (c.state != CustomerFsmState.Cooking) continue;
+                bool tracked = Chefs.Exists(ch => ch.orderId == c.id)
+                    || CounterSlots.Exists(cs => cs.item != null && cs.item.customerId == c.id)
+                    || Waiters.Exists(w => w.orderId == c.id);
+                if (!tracked) c.state = CustomerFsmState.Waiting;
+            }
+        }
+
         // --- Core Actions ---
 
         public void Tick(float dtRaw)
         {
+            if (float.IsNaN(dtRaw) || float.IsInfinity(dtRaw)) return;
             float dt = Math.Clamp(dtRaw, 0f, 0.25f);
             if (BoostTimer > 0f) BoostTimer = Math.Max(0f, BoostTimer - dt);
+            if (PhoneRingTimer > 0f) PhoneRingTimer = Math.Max(0f, PhoneRingTimer - dt);
 
             if (ComboCount > 0)
             {
@@ -443,7 +1071,8 @@ namespace WhiskerSprout.Core
                 }
             }
 
-            float passiveTip = (0.55f + TipJarLevel * 0.55f + TablesUnlocked * 0.2f) * GetCoinMultiplier() * GetTipRateMultiplier();
+            float passiveTip = (0.55f + TipJarLevel * 0.55f + TablesUnlocked * 0.2f + (TerraceUnlocked ? 0.5f : 0f))
+                * GetCoinMultiplier() * GetTipRateMultiplier();
             TipJarCoins = Math.Min(GetTipJarCap(), TipJarCoins + passiveTip * dt);
 
             float growthMult = GetGrowthMultiplier();
@@ -455,6 +1084,8 @@ namespace WhiskerSprout.Core
                 float waterBonus = p.watered ? 1.85f : 1f;
                 p.progress = Math.Min(1f, p.progress + (dt * growthMult * waterBonus) / crop.growTime);
             }
+
+            TickKitchenAndRelay(dt);
         }
 
         public bool InteractPlot(int plotId, bool fromHelper = false)
@@ -472,6 +1103,7 @@ namespace WhiskerSprout.Core
                 bool wasGolden = plot.golden;
 
                 Pantry[crop.id] = (Pantry.TryGetValue(crop.id, out int cur) ? cur : 0) + qty;
+                PantryShortages.Remove(crop.id);
                 TotalCropsHarvested += qty;
                 if (wasGolden) Gems += 1;
 
@@ -512,7 +1144,7 @@ namespace WhiskerSprout.Core
             int amt = (int)Math.Floor(TipJarCoins);
             if (amt < 1) return 0;
             TipJarCoins -= amt;
-            Coins += amt;
+            AddCoins(amt);
             OnStateChanged?.Invoke();
             return amt;
         }
@@ -623,6 +1255,7 @@ namespace WhiskerSprout.Core
 
         public void AddXp(int amount)
         {
+            if (amount <= 0) return;
             Xp += amount;
             while (Xp >= GameCatalog.XpForLevel(Level))
             {
@@ -635,6 +1268,7 @@ namespace WhiskerSprout.Core
 
         public OfflineSummary ApplyOfflineProgress(double elapsedSecRaw)
         {
+            if (double.IsNaN(elapsedSecRaw) || double.IsInfinity(elapsedSecRaw)) return null;
             int offlineLv = GetPerkLevel("offline_mastery");
             double maxCapSec = 28800.0 + offlineLv * 7200.0;
             double elapsedSec = Math.Clamp(elapsedSecRaw, 0.0, maxCapSec);
@@ -671,10 +1305,10 @@ namespace WhiskerSprout.Core
 
             int unlockedStations = 0;
             foreach (var st in Stations) if (st.unlocked) unlockedStations++;
-            double ratePerSec = (1.25 + unlockedStations * 0.9 + TablesUnlocked * 0.4 + WaiterLevel * 0.25)
+            double ratePerSec = (1.25 + unlockedStations * 0.9 + (TablesUnlocked + (TerraceUnlocked ? 2 : 0)) * 0.4 + WaiterLevel * 0.25)
                 * GetCoinMultiplier() * (1.0 + offlineLv * 0.25);
             int idleCoins = Math.Max(8, (int)Math.Round(elapsedSec * ratePerSec * 0.42));
-            Coins += idleCoins;
+            AddCoins(idleCoins);
 
             float tipBefore = TipJarCoins;
             TipJarCoins = Math.Min(GetTipJarCap(), TipJarCoins + (float)(idleCoins * 0.35 * GetTipRateMultiplier()));
@@ -703,13 +1337,14 @@ namespace WhiskerSprout.Core
             var data = new BistroSaveData
             {
                 v = 3,
+                revision = 5,
                 savedAtUnixMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
                 ambiance = (int)Ambiance,
-                coins = Coins,
-                gems = Gems,
-                acorns = Acorns,
-                level = Level,
-                xp = Xp,
+                coins = double.IsFinite(Coins) ? Math.Max(0, Coins) : 0,
+                gems = Math.Max(0, Gems),
+                acorns = Math.Max(0, Acorns),
+                level = Math.Max(1, Level),
+                xp = Math.Max(0, Xp),
                 totalDishesServed = TotalDishesServed,
                 totalCropsHarvested = TotalCropsHarvested,
                 goldenDishesCooked = GoldenDishesCooked,
@@ -745,7 +1380,7 @@ namespace WhiskerSprout.Core
             if (data == null || data.v < 1 || data.v > 4) return false;
 
             Ambiance = (AmbianceMode)Math.Clamp(data.ambiance, 0, 2);
-            Coins = Math.Max(0, data.coins);
+            Coins = double.IsFinite(data.coins) ? Math.Max(0, data.coins) : 0;
             Gems = Math.Max(0, data.gems);
             Acorns = Math.Max(0, data.acorns);
             Level = Math.Max(1, data.level);
@@ -753,17 +1388,17 @@ namespace WhiskerSprout.Core
             TotalDishesServed = Math.Max(0, data.totalDishesServed);
             TotalCropsHarvested = Math.Max(0, data.totalCropsHarvested);
             GoldenDishesCooked = Math.Max(0, data.goldenDishesCooked);
-            BoostCharge = Math.Clamp(data.boostCharge, 0f, 100f);
+            BoostCharge = float.IsFinite(data.boostCharge) ? Math.Clamp(data.boostCharge, 0f, 100f) : 0f;
             TipJarLevel = Math.Max(1, data.tipJarLevel);
-            TipJarCoins = Math.Clamp(data.tipJarCoins, 0f, GetTipJarCap());
+            TipJarCoins = float.IsFinite(data.tipJarCoins) ? Math.Clamp(data.tipJarCoins, 0f, GetTipJarCap()) : 0f;
             BedsUnlocked = Math.Clamp(data.bedsUnlocked, 2, GameCatalog.BedUnlockCosts.Length);
             TablesUnlocked = Math.Clamp(data.tablesUnlocked, 2, 6);
             TerraceUnlocked = data.terraceUnlocked;
             WaiterLevel = Math.Max(1, data.waiterLevel);
             PipLevel = Math.Max(0, data.pipLevel);
             RadishLevel = Math.Max(0, data.radishLevel);
-            SelectedSeed = string.IsNullOrEmpty(data.selectedSeed) ? "carrot" : data.selectedSeed;
-            EquippedHat = string.IsNullOrEmpty(data.equippedHat) ? "straw" : data.equippedHat;
+            SelectedSeed = !string.IsNullOrEmpty(data.selectedSeed) && GameCatalog.GetCrop(data.selectedSeed) != null ? data.selectedSeed : "carrot";
+            EquippedHat = !string.IsNullOrEmpty(data.equippedHat) ? data.equippedHat : "straw";
             SeasonIndex = Math.Max(0, data.seasonIndex) % GameCatalog.Seasons.Length;
             PrestigeCount = Math.Max(0, data.prestigeCount);
 
@@ -775,18 +1410,56 @@ namespace WhiskerSprout.Core
             if (data.unlockedDecor != null)
             {
                 UnlockedDecor.Clear();
-                UnlockedDecor.AddRange(data.unlockedDecor);
+                foreach (var id in data.unlockedDecor)
+                {
+                    if (GameCatalog.GetDecor(id) != null && !UnlockedDecor.Contains(id)) UnlockedDecor.Add(id);
+                }
             }
             if (data.featuredMenu != null && data.featuredMenu.Count > 0)
             {
                 FeaturedMenu.Clear();
-                FeaturedMenu.AddRange(data.featuredMenu);
+                foreach (var id in data.featuredMenu)
+                {
+                    if (GameCatalog.GetRecipe(id) != null && !FeaturedMenu.Contains(id) && FeaturedMenu.Count < 3)
+                        FeaturedMenu.Add(id);
+                }
             }
-            if (data.pantry != null) foreach (var p in data.pantry) Pantry[p.key] = Math.Max(0, p.value);
+            if (data.pantry != null) foreach (var p in data.pantry) if (GameCatalog.GetCrop(p.key) != null) Pantry[p.key] = Math.Max(0, p.value);
             if (data.catVisits != null) foreach (var p in data.catVisits) CatVisits[p.key] = Math.Max(0, p.value);
             if (data.recipeServed != null) foreach (var p in data.recipeServed) RecipeServed[p.key] = Math.Max(0, p.value);
             if (data.prestigePerks != null) foreach (var p in data.prestigePerks) PrestigePerks[p.key] = Math.Max(0, p.value);
             if (data.claimedStationMilestones != null) foreach (var p in data.claimedStationMilestones) ClaimedStationMilestones[p.key] = Math.Max(0, p.value);
+
+            // Restore Plots & Stations (fixes missing hydration bug in previous Unity engine!)
+            if (data.plots != null)
+            {
+                foreach (var savedPlot in data.plots)
+                {
+                    if (savedPlot == null || savedPlot.id < 0 || savedPlot.id >= Plots.Count) continue;
+                    var target = Plots[savedPlot.id];
+                    target.cropId = !string.IsNullOrEmpty(savedPlot.cropId) && GameCatalog.GetCrop(savedPlot.cropId) != null ? savedPlot.cropId : null;
+                    target.progress = float.IsFinite(savedPlot.progress) ? Math.Clamp(savedPlot.progress, 0f, 1f) : 0f;
+                    target.watered = savedPlot.watered;
+                    target.golden = savedPlot.golden;
+                }
+            }
+            if (data.stations != null)
+            {
+                foreach (var savedSt in data.stations)
+                {
+                    if (savedSt == null) continue;
+                    var target = Stations.Find(s => s.id == savedSt.id);
+                    if (target == null) continue;
+                    target.unlocked = savedSt.unlocked;
+                    target.level = Math.Clamp(savedSt.level, 1, GameCatalog.StationMaxLevel);
+                }
+            }
+            SyncChefRoster();
+
+            while (Waiters.Count < WaiterLevel + 1)
+            {
+                Waiters.Add(new WaiterState { id = $"waiter_{Waiters.Count}" });
+            }
 
             long now = nowUnixMs ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             if (data.savedAtUnixMs > 0 && now > data.savedAtUnixMs)

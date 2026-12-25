@@ -39,6 +39,13 @@ namespace WhiskerSprout.Data
         public int xp;
     }
 
+    public enum KitchenZone
+    {
+        LeftPrep,
+        CenterOven,
+        RightDispenser
+    }
+
     [Serializable]
     public sealed class StationDef
     {
@@ -50,6 +57,8 @@ namespace WhiskerSprout.Data
         public bool unlockedByDefault;
         public string[] recipes;
         public int slot;
+        public int capacity = 1;
+        public KitchenZone kitchenZone = KitchenZone.LeftPrep;
     }
 
     [Serializable]
@@ -193,11 +202,11 @@ namespace WhiskerSprout.Data
 
         public static readonly StationDef[] Stations =
         {
-            new StationDef { id = "juicer",    name = "Juice & Salad Bar",       shortName = "Juice Bar", unlockCost = 0,   baseUpgradeCost = 45,  unlockedByDefault = true,  recipes = new[] { "carrot_juice", "tomato_salad" },  slot = 0 },
-            new StationDef { id = "sandwich",  name = "Bagel & Toast Counter",   shortName = "Toast Bar", unlockCost = 90,  baseUpgradeCost = 110, unlockedByDefault = false, recipes = new[] { "garden_bagel", "sprout_sandwich" }, slot = 1 },
-            new StationDef { id = "skillet",   name = "Cozy Skillet Stove",      shortName = "Skillet",   unlockCost = 260, baseUpgradeCost = 240, unlockedByDefault = false, recipes = new[] { "tomato_pasta", "potato_soup" },     slot = 2 },
-            new StationDef { id = "hearth",    name = "Sweet Hearth & Grill",    shortName = "Hearth",    unlockCost = 580, baseUpgradeCost = 460, unlockedByDefault = false, recipes = new[] { "berry_cake", "shroom_burger" },     slot = 3 },
-            new StationDef { id = "drink_bar", name = "Milkshake & Coffee Bar",  shortName = "Shake Bar", unlockCost = 150, baseUpgradeCost = 145, unlockedByDefault = false, recipes = new[] { "berry_milkshake", "catpuccino" },   slot = 4 },
+            new StationDef { id = "juicer",    name = "Juice & Salad Bar",       shortName = "Juice Bar", unlockCost = 0,   baseUpgradeCost = 45,  unlockedByDefault = true,  recipes = new[] { "carrot_juice", "tomato_salad" },  slot = 0, capacity = 1, kitchenZone = KitchenZone.LeftPrep },
+            new StationDef { id = "sandwich",  name = "Bagel & Toast Counter",   shortName = "Toast Bar", unlockCost = 90,  baseUpgradeCost = 110, unlockedByDefault = false, recipes = new[] { "garden_bagel", "sprout_sandwich" }, slot = 1, capacity = 1, kitchenZone = KitchenZone.LeftPrep },
+            new StationDef { id = "skillet",   name = "Cozy Skillet Stove",      shortName = "Skillet",   unlockCost = 260, baseUpgradeCost = 240, unlockedByDefault = false, recipes = new[] { "tomato_pasta", "potato_soup" },     slot = 2, capacity = 1, kitchenZone = KitchenZone.CenterOven },
+            new StationDef { id = "hearth",    name = "Sweet Hearth & Grill",    shortName = "Hearth",    unlockCost = 580, baseUpgradeCost = 460, unlockedByDefault = false, recipes = new[] { "berry_cake", "shroom_burger" },     slot = 3, capacity = 1, kitchenZone = KitchenZone.CenterOven },
+            new StationDef { id = "drink_bar", name = "Milkshake & Coffee Bar",  shortName = "Shake Bar", unlockCost = 150, baseUpgradeCost = 145, unlockedByDefault = false, recipes = new[] { "berry_milkshake", "catpuccino" },   slot = 4, capacity = 2, kitchenZone = KitchenZone.RightDispenser },
         };
 
         public static readonly RecipeDef[] Recipes =
@@ -310,17 +319,41 @@ namespace WhiskerSprout.Data
             return (int)Math.Floor(80.0 * Math.Pow(1.42, Math.Max(0, level - 1)));
         }
 
+        private static string GetAlphaSuffix(int tierIndex)
+        {
+            int idx = tierIndex;
+            string suffix = "";
+            do
+            {
+                suffix = (char)('a' + (idx % 26)) + suffix;
+                idx = (idx / 26) - 1;
+            } while (idx >= 0);
+            return suffix;
+        }
+
         public static string FormatNumber(double value)
         {
-            long n = (long)Math.Floor(Math.Max(0, value));
-            if (n < 1000) return n.ToString();
-            if (n < 1_000_000)
+            if (double.IsNaN(value) || double.IsInfinity(value) || value <= 0) return "0";
+            double floored = Math.Floor(value);
+            if (floored < 1000.0) return ((long)floored).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+            int tier = (int)Math.Floor(Math.Log10(floored) / 3.0) - 1;
+            double divisor = Math.Pow(1000.0, tier + 1);
+            double scaled = floored / divisor;
+            int finalTier = tier;
+
+            if (scaled >= 999.995)
             {
-                double k = n / 1000.0;
-                return k >= 100 ? $"{k:0}k" : k >= 10 ? $"{k:0.0}k" : $"{k:0.00}k";
+                scaled /= 1000.0;
+                finalTier += 1;
             }
-            double m = n / 1_000_000.0;
-            return m >= 100 ? $"{m:0}M" : m >= 10 ? $"{m:0.0}M" : $"{m:0.00}M";
+
+            string suffix = GetAlphaSuffix(finalTier);
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            if (scaled < 10.0) return scaled.ToString("0.00", inv) + suffix;
+            if (scaled < 100.0) return scaled.ToString("0.0", inv) + suffix;
+            string raw = scaled.ToString("0.00", inv).TrimEnd('0').TrimEnd('.');
+            return raw + suffix;
         }
 
         public static MenuSynergyResult EvaluateMenuSynergy(IReadOnlyList<string> featuredRecipeIds)

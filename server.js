@@ -25,7 +25,14 @@ const host = process.env.K_SERVICE ? '0.0.0.0' : '127.0.0.1';
 const server = http.createServer(async (req, res) => {
   try {
     const reqUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
-    let pathname = decodeURIComponent(reqUrl.pathname);
+    let pathname;
+    try {
+      pathname = decodeURIComponent(reqUrl.pathname);
+    } catch {
+      res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Bad Request');
+      return;
+    }
 
     if (pathname === '/api/health') {
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -38,7 +45,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     const resolvedPath = path.resolve(PUBLIC_DIR, `.${pathname}`);
-    if (!resolvedPath.startsWith(PUBLIC_DIR)) {
+    if (resolvedPath !== PUBLIC_DIR && !resolvedPath.startsWith(PUBLIC_DIR + path.sep)) {
       res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
       res.end('Forbidden');
       return;

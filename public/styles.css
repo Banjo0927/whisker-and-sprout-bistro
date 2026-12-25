@@ -313,7 +313,8 @@ body[data-ambiance="night"] .scene-switch-btn {
   color: #e6ebf8;
 }
 
-.scene-switch-btn.active {
+.scene-switch-btn.active,
+body[data-ambiance="night"] .scene-switch-btn.active {
   background: var(--paper-card);
   color: var(--ink);
   border-color: var(--border-ink);
@@ -469,21 +470,27 @@ body[data-ambiance="night"] .scene-switch-btn {
   color: var(--terracotta-dark);
 }
 
-/* Subtle Mobile Scene Watermark */
+/* Subtle Mobile Scene Watermark (bottom-left corner cleanly clear of kitchen stations) */
 .mobile-scene-tag {
   position: absolute;
-  left: 8px;
-  bottom: 8px;
+  left: 6px;
+  bottom: 6px;
   pointer-events: none;
   font-family: var(--font-display);
-  font-size: 10.5px;
-  font-weight: 800;
+  font-size: 9.5px;
+  font-weight: 900;
   color: var(--ink);
-  background: rgba(255, 253, 248, 0.84);
-  border: 1.5px solid rgba(109, 76, 65, 0.45);
+  background: var(--hud-bg);
+  border: 1.8px solid var(--border-ink);
   border-radius: 999px;
   padding: 2px 8px;
   z-index: 6;
+  box-shadow: 0 2px 0 rgba(107, 72, 66, 0.18);
+}
+
+body[data-ambiance="night"] .mobile-scene-tag {
+  color: var(--header-text);
+  border-color: var(--border-soft);
 }
 
 /* Toast Banner */
@@ -492,17 +499,17 @@ body[data-ambiance="night"] .scene-switch-btn {
   top: 44px;
   left: 50%;
   transform: translateX(-50%);
-  max-width: 90%;
+  max-width: calc(100% - 104px);
   background: var(--paper-card);
-  border: 2px solid var(--border-ink);
+  border: 2.2px solid var(--border-ink);
   border-radius: 999px;
   padding: 6px 14px;
   font-family: var(--font-display);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 900;
   color: var(--ink);
-  box-shadow: 0 6px 18px rgba(56, 36, 28, 0.22);
-  z-index: 12;
+  box-shadow: 0 6px 18px rgba(56, 36, 28, 0.24), 0 2px 0 var(--wood-shadow);
+  z-index: 22;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1606,32 +1613,33 @@ body[data-ambiance="night"] .scene-switch-btn {
 
 /* ==========================================================================
    Reference-Matched Floating Left/Right HUD Rails, Station Popover & Growth Bar
+   Theme-aware across Sunny Day, Golden Hour & Starry Night
    ========================================================================== */
 
 .hud-rail {
   position: absolute;
-  top: 48px;
+  top: 46px;
   z-index: 12;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   pointer-events: none;
 }
 
 .hud-rail-left {
-  left: 8px;
+  left: 5px;
   align-items: flex-start;
 }
 
 .hud-rail-right {
-  right: 8px;
+  right: 5px;
   align-items: flex-end;
 }
 
 .hud-rail-items {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   transition: opacity 0.18s ease, transform 0.18s ease;
 }
 
@@ -1642,30 +1650,34 @@ body[data-ambiance="night"] .scene-switch-btn {
 .rail-tile {
   pointer-events: auto;
   position: relative;
-  width: 44px;
-  min-height: 44px;
+  width: 42px;
+  min-height: 42px;
   padding: 4px 2px 3px;
   border-radius: 13px;
-  border: 2.3px solid #79534d;
-  background: rgba(255, 243, 223, 0.96);
-  box-shadow: 0 3px 0 rgba(121, 83, 77, 0.34);
+  border: 2.3px solid var(--border-ink);
+  background: var(--paper-card);
+  box-shadow: 0 3px 0 rgba(107, 72, 66, 0.34);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 1px;
   cursor: pointer;
-  color: #79534d;
-  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.15s ease;
+  color: var(--ink);
+  transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease, background 0.15s ease;
+}
+
+.rail-tile:hover {
+  transform: translateY(-1px) scale(1.03);
 }
 
 .rail-tile:active {
-  transform: translateY(2px) scale(0.96);
-  box-shadow: 0 1px 0 rgba(121, 83, 77, 0.34);
+  transform: translateY(2px) scale(0.95);
+  box-shadow: 0 1px 0 rgba(107, 72, 66, 0.34);
 }
 
 .rail-emoji {
-  font-size: 16px;
+  font-size: 15.5px;
   line-height: 1;
 }
 
@@ -1679,36 +1691,45 @@ body[data-ambiance="night"] .scene-switch-btn {
 
 .rail-boost-tile {
   background: #fff4cc;
+  color: #4e342e;
 }
 
 .rail-boost-tile.ready {
   background: #f4c65d;
+  color: #4e342e;
   animation: railPulse 1.3s ease-in-out infinite;
 }
 
 .rail-boost-tile.active {
   background: #f3b39d;
+  color: #4e342e;
 }
 
 .rail-farm-tile {
   background: #e9f4d3;
+  color: #4e342e;
 }
 
 .rail-collapse-btn {
   pointer-events: auto;
-  width: 44px;
-  height: 20px;
+  width: 42px;
+  height: 19px;
   border-radius: 9px;
-  border: 2px solid #79534d;
-  background: rgba(255, 243, 223, 0.95);
-  color: #79534d;
+  border: 2px solid var(--border-ink);
+  background: var(--paper-card);
+  color: var(--ink);
   font-size: 9px;
   font-weight: 900;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  box-shadow: 0 2px 0 rgba(121, 83, 77, 0.28);
+  box-shadow: 0 2px 0 rgba(107, 72, 66, 0.28);
+  transition: transform 0.1s ease;
+}
+
+.rail-collapse-btn:hover {
+  transform: scale(1.04);
 }
 
 .rail-dot {
@@ -1719,7 +1740,7 @@ body[data-ambiance="night"] .scene-switch-btn {
   height: 17px;
   padding: 0 4px;
   border-radius: 99px;
-  border: 2px solid #fffdf8;
+  border: 2px solid var(--paper-card);
   background: #e85c54;
   color: #fff;
   font-size: 9.5px;
@@ -1728,7 +1749,7 @@ body[data-ambiance="night"] .scene-switch-btn {
   align-items: center;
   justify-content: center;
   line-height: 1;
-  box-shadow: 0 2px 4px rgba(121, 83, 77, 0.25);
+  box-shadow: 0 2px 4px rgba(107, 72, 66, 0.28);
 }
 
 @keyframes railPulse {
@@ -1736,19 +1757,19 @@ body[data-ambiance="night"] .scene-switch-btn {
   50% { transform: scale(1.06); }
 }
 
-/* Cat Snack Bar-Style Station Upgrade Popover */
+/* Station Upgrade Popover */
 .station-popover {
   position: absolute;
   left: 50%;
   bottom: 12px;
   transform: translateX(-50%);
-  width: min(312px, calc(100% - 20px));
-  background: #fff3df;
-  border: 2.8px solid #79534d;
+  width: min(316px, calc(100% - 20px));
+  background: var(--panel-bg);
+  border: 2.8px solid var(--border-ink);
   border-radius: 20px;
   padding: 12px;
   z-index: 26;
-  box-shadow: 0 12px 28px rgba(121, 83, 77, 0.32), 0 4px 0 #c38d70;
+  box-shadow: 0 12px 28px rgba(56, 36, 28, 0.34), 0 4px 0 var(--wood-shadow);
   display: flex;
   flex-direction: column;
   gap: 9px;
@@ -1782,16 +1803,16 @@ body[data-ambiance="night"] .scene-switch-btn {
 
 .station-pop-name {
   font-family: var(--font-display);
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 900;
-  color: #79534d;
+  color: var(--header-text);
   line-height: 1.15;
 }
 
 .station-pop-lv {
   font-size: 11px;
   font-weight: 800;
-  color: #9e7368;
+  color: var(--muted-on-chrome);
   margin-top: 2px;
 }
 
@@ -1801,8 +1822,8 @@ body[data-ambiance="night"] .scene-switch-btn {
 }
 
 .station-pop-milestone {
-  background: #fffdf8;
-  border: 1.8px solid #dfc5ae;
+  background: var(--paper-card);
+  border: 1.8px solid var(--border-soft);
   border-radius: 12px;
   padding: 6px 8px;
 }
@@ -1813,20 +1834,20 @@ body[data-ambiance="night"] .scene-switch-btn {
   align-items: center;
   font-size: 10.5px;
   font-weight: 800;
-  color: #79534d;
+  color: var(--ink);
   margin-bottom: 5px;
 }
 
 .station-pop-ms-reward {
-  color: #c87b22;
+  color: var(--honey-dark);
 }
 
 .station-pop-ms-track {
   height: 8px;
   border-radius: 99px;
-  background: #efe0cb;
+  background: var(--paper-tint);
   overflow: hidden;
-  border: 1.4px solid #79534d;
+  border: 1.4px solid var(--border-ink);
 }
 
 .station-pop-ms-fill {
@@ -1843,8 +1864,8 @@ body[data-ambiance="night"] .scene-switch-btn {
 }
 
 .station-stat-box {
-  background: #fffdf8;
-  border: 1.8px solid #dfc5ae;
+  background: var(--paper-card);
+  border: 1.8px solid var(--border-soft);
   border-radius: 12px;
   padding: 6px 8px;
   display: flex;
@@ -1855,7 +1876,7 @@ body[data-ambiance="night"] .scene-switch-btn {
 .station-stat-lbl {
   font-size: 9.5px;
   font-weight: 800;
-  color: #9e7368;
+  color: var(--ink-soft);
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
@@ -1863,7 +1884,7 @@ body[data-ambiance="night"] .scene-switch-btn {
 .station-stat-val {
   font-size: 11.5px;
   font-weight: 900;
-  color: #79534d;
+  color: var(--ink);
 }
 
 .station-pop-stock {
@@ -1873,11 +1894,11 @@ body[data-ambiance="night"] .scene-switch-btn {
   gap: 8px;
   padding: 6px 8px;
   border-radius: 11px;
-  background: #fdf0da;
-  border: 1.6px dashed #d69d6c;
+  background: var(--paper-tint);
+  border: 1.6px dashed var(--terracotta);
   font-size: 10.5px;
   font-weight: 800;
-  color: #79534d;
+  color: var(--ink);
 }
 
 .station-stock-actions {
@@ -1889,13 +1910,18 @@ body[data-ambiance="night"] .scene-switch-btn {
 .mini-pill-btn {
   padding: 4px 8px;
   border-radius: 9px;
-  border: 1.8px solid #79534d;
+  border: 1.8px solid var(--border-ink);
   background: #a9d4b1;
   color: #4e342e;
   font-family: var(--font-display);
   font-size: 10px;
   font-weight: 900;
   cursor: pointer;
+  transition: transform 0.1s ease;
+}
+
+.mini-pill-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
 }
 
 .mini-pill-btn.restock {
@@ -1929,11 +1955,11 @@ body[data-ambiance="night"] .scene-switch-btn {
   column-gap: 8px;
   row-gap: 3px;
   align-items: center;
-  background: #fffdf8;
-  border: 2px solid #79534d;
+  background: var(--paper-card);
+  border: 2px solid var(--border-ink);
   border-radius: 13px;
   padding: 5px 8px;
-  box-shadow: 0 2px 0 rgba(121, 83, 77, 0.2);
+  box-shadow: 0 2px 0 rgba(107, 72, 66, 0.22);
 }
 
 .growth-bar-info {
@@ -1943,11 +1969,11 @@ body[data-ambiance="night"] .scene-switch-btn {
   gap: 6px;
   font-size: 10px;
   font-weight: 800;
-  color: #79534d;
+  color: var(--ink);
 }
 
 .growth-bar-next {
-  color: #a6786a;
+  color: var(--ink-soft);
   font-size: 9.5px;
   white-space: nowrap;
   overflow: hidden;
@@ -1958,8 +1984,8 @@ body[data-ambiance="night"] .scene-switch-btn {
   grid-column: 1 / 2;
   height: 8px;
   border-radius: 99px;
-  background: #efe2cf;
-  border: 1.5px solid #79534d;
+  background: var(--paper-tint);
+  border: 1.5px solid var(--border-ink);
   overflow: hidden;
 }
 
@@ -1975,15 +2001,19 @@ body[data-ambiance="night"] .scene-switch-btn {
   grid-row: 1 / 3;
   padding: 6px 10px;
   border-radius: 10px;
-  border: 2px solid #79534d;
+  border: 2px solid var(--border-ink);
   background: #a9d4b1;
   color: #4e342e;
   font-family: var(--font-display);
   font-size: 11px;
   font-weight: 900;
   cursor: pointer;
-  box-shadow: 0 2px 0 #79534d;
-  transition: transform 0.1s ease;
+  box-shadow: 0 2px 0 var(--border-ink);
+  transition: transform 0.1s ease, filter 0.12s ease;
+}
+
+.growth-expand-btn:hover {
+  filter: brightness(1.04);
 }
 
 .growth-expand-btn.ready {
@@ -1995,22 +2025,40 @@ body[data-ambiance="night"] .scene-switch-btn {
   transform: translateY(1.5px);
 }
 
+/* Starry Night overrides for high-contrast cohesive chrome */
+body[data-ambiance="night"] .rail-tile:not(.rail-boost-tile):not(.rail-farm-tile),
+body[data-ambiance="night"] .rail-collapse-btn {
+  background: #2b3456;
+  color: #f7efe2;
+  border-color: #6b7ab0;
+  box-shadow: 0 3px 0 rgba(12, 15, 28, 0.65);
+}
+
+body[data-ambiance="night"] .station-popover {
+  border-color: #6b7ab0;
+}
+
+body[data-ambiance="night"] .bistro-growth-bar {
+  background: #fcf6ea;
+  border-color: #4c567d;
+}
+
 /* Mobile-safe spacing for rails so small phones never clip */
 @media (max-width: 440px) {
   .hud-rail {
     top: 44px;
-    gap: 5px;
+    gap: 4px;
   }
   .rail-tile {
-    width: 40px;
-    min-height: 40px;
+    width: 39px;
+    min-height: 39px;
     border-radius: 11px;
   }
   .rail-emoji {
-    font-size: 14.5px;
+    font-size: 14px;
   }
   .rail-sub {
-    font-size: 8px;
+    font-size: 7.8px;
   }
 }
 

@@ -196,7 +196,7 @@ const engine = new GameEngine({
       case 'balloonPopped':
         audio.playPop();
         burstSparkles();
-        showToast(`🎈 Gift Balloon! +${evt.coinReward} 🐾 +${evt.gemReward} 💎 +2 ${CROPS[evt.bonusCrop].emoji}`);
+        showToast(`🎈 Gift Balloon! +${formatNumber(evt.coinReward)} 🐾 +${evt.gemReward} 💎 +2 ${CROPS[evt.bonusCrop].emoji}`);
         break;
       case 'weatherMagic':
         audio.playGolden();
@@ -334,9 +334,6 @@ try {
 }
 
 window.addEventListener('pagehide', saveGame);
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') saveGame();
-});
 
 const canvas = document.getElementById('game-canvas');
 const renderer = new GameRenderer(canvas, engine);
@@ -376,7 +373,8 @@ function renderStationPopover() {
     );
   }
 
-  document.getElementById('station-pop-name').textContent = stats.def.name;
+  document.getElementById('station-pop-name').textContent =
+    stats.capacity > 1 ? `${stats.def.name} (${stats.capacity} Slots)` : stats.def.name;
   document.getElementById('station-pop-lv').textContent = stats.unlocked
     ? `Lv. ${stats.level} / ${stats.maxLevel} • x${stats.milestone.activeMult} Milestone Bonus`
     : 'Locked Station — Ready to Build!';
@@ -399,53 +397,53 @@ function renderStationPopover() {
   document.getElementById('station-pop-rev').textContent = stats.isMax
     ? `🪙 ${formatNumber(stats.revenuePerServing)}`
     : `🪙 ${formatNumber(stats.revenuePerServing)} → ${formatNumber(stats.nextRevenuePerServing)}`;
+  const secondRec = stats.recipeDetails[1];
+  const cookSuffix = secondRec && secondRec.unlocked ? ` / ${secondRec.cookDuration.toFixed(1)}s` : '';
   document.getElementById('station-pop-time').textContent = stats.isMax
-    ? `⏱️ ${stats.cookDuration.toFixed(1)}s`
+    ? `⏱️ ${stats.cookDuration.toFixed(1)}s${cookSuffix}`
     : `⏱️ ${stats.cookDuration.toFixed(1)}s → ${stats.nextCookDuration.toFixed(1)}s`;
 
-  // Non-blocking Farm Stock hint (shows fresh crop count + optional Restock/Farm shortcuts)
+  // Non-blocking Farm Stock hint (checks ALL unlocked recipes of this station!)
   const stockEl = document.getElementById('station-pop-stock');
-  if (stockEl && stats.primaryRec) {
-    const crop = CROPS[stats.primaryRec.cropId];
-    if (crop) {
-      stockEl.classList.remove('hidden');
-      const qty = stats.cropStock;
-      const restockCost = Math.max(12, Math.round(crop.sellValue * 3 * 1.15));
-      stockEl.innerHTML = '';
-      const msg = document.createElement('span');
-      msg.textContent =
-        qty > 0
-          ? `${crop.emoji} Fresh Stock: ${qty} (+50% Farm-Fresh!)`
-          : `${crop.emoji} Low stock — using basic supply`;
-      stockEl.appendChild(msg);
+  const focusCrop = stats.focusCropId ? CROPS[stats.focusCropId] : null;
+  if (stockEl && focusCrop) {
+    stockEl.classList.remove('hidden');
+    const qty = stats.cropStock;
+    const restockCost = Math.max(12, Math.round(focusCrop.sellValue * 3 * 1.15));
+    stockEl.innerHTML = '';
+    const msg = document.createElement('span');
+    msg.textContent =
+      qty > 0
+        ? `${focusCrop.emoji} ${focusCrop.shortName} Stock: ${qty} (+50% Fresh!)`
+        : `${focusCrop.emoji} Low ${focusCrop.shortName} — basic supply`;
+    stockEl.appendChild(msg);
 
-      if (qty <= 1) {
-        const actions = document.createElement('div');
-        actions.className = 'station-stock-actions';
+    if (qty <= 1) {
+      const actions = document.createElement('div');
+      actions.className = 'station-stock-actions';
 
-        const restockBtn = document.createElement('button');
-        restockBtn.type = 'button';
-        restockBtn.className = 'mini-pill-btn restock';
-        restockBtn.textContent = `+3 (🪙${restockCost})`;
-        restockBtn.disabled = engine.coins < restockCost || crop.unlockLevel > engine.level;
-        restockBtn.addEventListener('click', () => {
-          engine.buyPantryRestock(crop.id, 3);
-          updateHud();
-          renderStationPopover();
-        });
-        actions.appendChild(restockBtn);
+      const restockBtn = document.createElement('button');
+      restockBtn.type = 'button';
+      restockBtn.className = 'mini-pill-btn restock';
+      restockBtn.textContent = `+3 (🪙${formatNumber(restockCost)})`;
+      restockBtn.disabled = engine.coins < restockCost || focusCrop.unlockLevel > engine.level;
+      restockBtn.addEventListener('click', () => {
+        engine.buyPantryRestock(focusCrop.id, 3);
+        updateHud();
+        renderStationPopover();
+      });
+      actions.appendChild(restockBtn);
 
-        const farmBtn = document.createElement('button');
-        farmBtn.type = 'button';
-        farmBtn.className = 'mini-pill-btn';
-        farmBtn.textContent = 'Farm 🌱';
-        farmBtn.addEventListener('click', () => {
-          closeStationPopover();
-          switchScene('meadow');
-        });
-        actions.appendChild(farmBtn);
-        stockEl.appendChild(actions);
-      }
+      const farmBtn = document.createElement('button');
+      farmBtn.type = 'button';
+      farmBtn.className = 'mini-pill-btn';
+      farmBtn.textContent = 'Farm 🌱';
+      farmBtn.addEventListener('click', () => {
+        closeStationPopover();
+        switchScene('meadow');
+      });
+      actions.appendChild(farmBtn);
+      stockEl.appendChild(actions);
     }
   }
 
@@ -568,7 +566,7 @@ document.getElementById('rail-btn-camera')?.addEventListener('click', () => {
   audio.playTab();
   if (engine.activeScene === 'bistro') {
     terraceViewFocused = !terraceViewFocused;
-    renderer.scrollToWorldY(terraceViewFocused ? 185 : 670);
+    renderer.scrollToWorldY(terraceViewFocused ? 175 : 740);
   } else {
     terraceViewFocused = !terraceViewFocused;
     renderer.scrollToWorldY(terraceViewFocused ? 560 : 180);
@@ -624,6 +622,8 @@ function handleWorldInteraction(clientX, clientY, isDragMove = false) {
       const res = engine.useCompost();
       if (!res.ready) {
         showToast(`⏳ Organic Compost mixing (${res.remaining}s)...`);
+      } else if (res.skipped) {
+        showToast('✨ All unlocked plots are already ripe & golden!');
       }
     } else if (hit.kind === 'well') {
       const n = engine.waterAllPlots();
@@ -647,10 +647,31 @@ function handleWorldInteraction(clientX, clientY, isDragMove = false) {
 
   // Bistro scene tap interactions
   if (isDragMove) return;
-  if (hit.kind === 'tip_jar') {
+  if (hit.kind === 'tip_jar' || hit.kind === 'pos_register') {
     const collected = engine.collectTipJar();
     if (collected === 0) {
-      showToast('🍯 Happy cat guests will drop tips here as they dine!');
+      audio.playTab();
+      showToast('🍯 Happy cat guests drop tips into the POS & Honey-Paw Tip Jar!');
+    }
+  } else if (hit.kind === 'order_phone') {
+    audio.playTab();
+    const rider = engine.spawnDeliveryRider();
+    if (rider) {
+      showToast('📞 Ring! A Scooter Delivery Rider just pulled up outside!');
+      terraceViewFocused = true;
+      renderer.scrollToWorldY(175);
+    } else {
+      showToast('🛵 Both Delivery Scooter lanes are already bustling outside!');
+    }
+  } else if (hit.kind === 'boost_mascot') {
+    if (!engine.activateHappyHour()) {
+      audio.playMeow();
+      const pct = engine.getActiveBoostPercent();
+      showToast(
+        engine.boostTimer > 0
+          ? `✨ Happy Hour Active! Total Coin Boost: +${pct}% (${Math.ceil(engine.boostTimer)}s left)`
+          : `🍔 Total Bistro Boost: +${pct}% • Happy Hour ${Math.floor(engine.boostCharge)}% charged!`
+      );
     }
   } else if (hit.kind === 'station_upgrade') {
     openStationPopover(hit.stationId);
@@ -2012,7 +2033,7 @@ function frame(now) {
   lastTs = now;
 
   engine.tick(dt);
-  renderer.render();
+  renderer.render(dt);
 
   // Smooth coin counter roll-up for cozy tactile feedback
   const coinDiff = engine.coins - displayedCoins;
@@ -2076,8 +2097,9 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-// Save immediately when tab becomes hidden and reset frame delta on resume
+// Single visibilitychange handler: save, pause/resume audio, and reset frame delta on resume
 document.addEventListener('visibilitychange', () => {
+  audio.setTabHidden(document.hidden);
   if (document.hidden) {
     saveGame();
   } else {

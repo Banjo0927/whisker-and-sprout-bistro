@@ -237,11 +237,14 @@ test('13. Save/Load v2 persistence and Offline Idle Earnings catch-up work accur
   assert.ok(engineB.pendingWelcomeBack && engineB.pendingWelcomeBack.coinsEarned > 0);
 });
 
-test('14. formatNumber formats cozy currency cleanly', () => {
+test('14. formatNumber formats idle-tycoon alphabetic currency cleanly (a, b, c...)', () => {
   assert.equal(formatNumber(42), '42');
-  assert.equal(formatNumber(1250), '1.25k');
-  assert.equal(formatNumber(28090), '28.1k');
-  assert.equal(formatNumber(1500000), '1.50M');
+  assert.equal(formatNumber(1250), '1.25a');
+  assert.equal(formatNumber(28090), '28.1a');
+  assert.equal(formatNumber(619660), '619.66a');
+  assert.equal(formatNumber(1_500_000), '1.50b');
+  assert.equal(formatNumber(14_500_000), '14.5b');
+  assert.equal(formatNumber(2_500_000_000), '2.50c');
 });
 
 test('15. Visible Decor Shop unlocks props and boosts coins, growth, tips, and cook speed', () => {
@@ -514,7 +517,7 @@ test('27. Economy safety, corrupt save recovery, and long-running simulation sta
   assert.equal(engine.addCoins(Infinity), 0);
   assert.equal(engine.addCoins(-50), 0);
   assert.equal(formatNumber(NaN), '0');
-  assert.equal(formatNumber(2_500_000_000), '2.50B');
+  assert.equal(formatNumber(2_500_000_000), '2.50c');
 
   // Corrupt numeric fields in save recover cleanly
   assert.equal(
@@ -539,8 +542,148 @@ test('27. Economy safety, corrupt save recovery, and long-running simulation sta
   }
   assert.ok(Number.isFinite(engine.coins) && engine.coins >= 0);
   assert.ok(engine.totalDishesServed >= 15, `Expected brisk service in 120s, served ${engine.totalDishesServed}`);
-  // Verify no orphaned cooking customers
+  // Verify no orphaned cooking customers & valid coordinates
   for (const c of engine.customers) {
     assert.ok(Number.isFinite(c.x) && Number.isFinite(c.y));
   }
+});
+
+test('28. Hybrid Kitchen Chef + Service Counter + Waiter Relay FSM runs deterministically with zero duplicate reservations', () => {
+  const engine = new GameEngine({ rng: createDeterministicRng() });
+  const observedChefStates = new Set();
+  let sawCounterPlated = false;
+  let sawWaiterCarrying = false;
+
+  for (let i = 0; i < 260; i++) {
+    engine.tick(0.05);
+    // Invariant: no two chefs claim the same order or same counter slot
+    const chefOrders = engine.chefs.map((c) => c.orderId).filter((id) => id !== null);
+    assert.equal(new Set(chefOrders).size, chefOrders.length, 'Two chefs must never claim the same order');
+
+    const chefCounterSlots = engine.chefs.map((c) => c.counterSlotId).filter((id) => id !== null);
+    assert.equal(new Set(chefCounterSlots).size, chefCounterSlots.length, 'Two chefs must never reserve the same counter slot');
+
+    for (const ch of engine.chefs) observedChefStates.add(ch.state);
+    if (engine.counterSlots.some((s) => s.item !== null)) sawCounterPlated = true;
+    if (engine.waiters.some((w) => w.carryingRecipeId !== null)) sawWaiterCarrying = true;
+  }
+
+  assert.ok(observedChefStates.has('to_station'), 'Chef should navigate to station');
+  assert.ok(observedChefStates.has('cooking'), 'Chef should cook with radial timer');
+  assert.ok(observedChefStates.has('to_counter'), 'Chef should carry dish to service counter');
+  assert.ok(sawCounterPlated, 'Finished dish should appear plated on horizontal service counter');
+  assert.ok(sawWaiterCarrying, 'Waiter should pick up plated dish from counter and carry to customer');
+  assert.ok(engine.totalDishesServed >= 2, 'Relay should fulfill initial customer orders');
+});
+
+test('29. Drink Dispenser Bar supports capacity 2 parallel cooking slots concurrently', () => {
+  const engine = new GameEngine({ rng: createDeterministicRng() });
+  engine.coins = 5000;
+  assert.equal(engine.upgradeOrUnlockStation('drink_bar'), true);
+  const drinkBar = engine.stations.find((s) => s.id === 'drink_bar');
+  assert.equal(drinkBar.capacity, 2);
+  assert.equal(drinkBar.cookSlots.length, 2);
+
+  // Two customers both order berry_milkshake simultaneously
+  const c0 = engine.customers[0];
+  const c1 = engine.customers[1];
+  c0.recipeId = 'berry_milkshake';
+  c0.state = 'waiting';
+  c1.recipeId = 'berry_milkshake';
+  c1.state = 'waiting';
+
+  engine.tick(0.05);
+  const activeSlots = drinkBar.cookSlots.filter((sl) => sl.orderId !== null);
+  assert.equal(activeSlots.length, 2, 'Both drink dispenser cook slots should run concurrently');
+  assert.notEqual(activeSlots[0].chefId, activeSlots[1].chefId, 'Distinct chefs must occupy the 2 slots');
+});
+
+test('30. Delivery Scooter Queue spawns, receives service through archway, pays, and exits cleanly', () => {
+  const engine = new GameEngine({ rng: createDeterministicRng() });
+  const rider = engine.spawnDeliveryRider();
+  assert.ok(rider);
+  assert.equal(rider.customerKind, 'delivery');
+  assert.ok(engine.phoneRingTimer > 0, 'Order phone should ring when delivery scooter arrives');
+
+  const servedBefore = engine.totalDishesServed;
+  for (let i = 0; i < 400; i++) {
+    engine.tick(0.05);
+  }
+  assert.ok(engine.totalDishesServed > servedBefore);
+  // Rider should eventually finish and exit (removed from customers array)
+  assert.equal(engine.customers.some((c) => c.id === rider.id), false, 'Served delivery rider should exit cleanly');
+});
+
+test('31. Pathfinding avoids Table 4 obstacle and enforces Horizontal Service Counter zone separation', () => {
+  const engine = new GameEngine({ rng: createDeterministicRng() });
+  // Route across indoor dining hall where Table 4 sits at x=210 (174..246), y=472 (456..488)
+  const crossPath = engine._buildPath(90, 472, 330, 472);
+  for (const pt of crossPath) {
+    const insideTable4 = pt.x > 174 && pt.x < 246 && pt.y > 456 && pt.y < 488;
+    assert.equal(insideTable4, false, `Waypoint (${pt.x}, ${pt.y}) must not clip Table 4`);
+  }
+
+  // Run simulation and verify chefs remain strictly in kitchen (y >= 740) and waiters strictly above counter (y <= 664)
+  for (let i = 0; i < 200; i++) {
+    engine.tick(0.1);
+    for (const ch of engine.chefs) {
+      assert.ok(ch.y >= 740, `Chef ${ch.id} crossed counter barrier: y=${ch.y}`);
+    }
+    for (const w of engine.waiters) {
+      assert.ok(w.y <= 664, `Waiter ${w.id} crossed counter barrier into kitchen: y=${w.y}`);
+    }
+  }
+});
+
+test('32. Phase 5 Bug Fixes: compost 0-plot guard, corrupt save sanitization, 2nd recipe shortage, and stuck recovery', () => {
+  const engine = new GameEngine({ rng: createDeterministicRng() });
+
+  // 1) Compost with all unlocked plots already ripe & golden must NOT waste cooldown
+  for (const p of engine.plots) {
+    if (p.bedIdx < engine.bedsUnlocked) {
+      p.cropId = 'carrot';
+      p.progress = 1;
+      p.golden = true;
+    }
+  }
+  const compRes = engine.useCompost();
+  assert.equal(compRes.blessed, 0);
+  assert.equal(compRes.skipped, true);
+  assert.equal(engine.compostCooldown, 0);
+
+  // 2) Station stats detect 2nd recipe shortage (tomato on juicer when carrots are stocked)
+  engine.pantry.carrot = 5;
+  engine.pantry.tomato = 0;
+  const juicerStats = engine.getStationStats('juicer');
+  assert.ok(juicerStats.shortageCropIds.includes('tomato'), 'Should detect tomato shortage on 2nd juicer recipe');
+
+  // 3) Hydrate sanitizes corrupt crateOrders/quests and avoids ID collisions
+  engine.hydrate({
+    v: 3,
+    crateOrders: [
+      { id: 'crate_42', title: 'Valid', items: [{ cropId: 'carrot', qty: 2 }], rewardCoins: 50, rewardGems: 2, xp: 20 },
+      { id: 'crate_bad', title: 'Corrupt', items: [{ cropId: 'nonexistent_crop', qty: 2 }], rewardCoins: 50, rewardGems: 2 },
+    ],
+    quests: [
+      { id: 'quest_99', type: 'serve_dishes', icon: '🍽️', title: 'Serve', progress: 1, target: 3, rewardCoins: 60, rewardGems: 2 },
+      { id: 'quest_bad', type: 'bogus_type', target: 3 },
+    ],
+  });
+  assert.equal(engine.crateOrders.length, 3);
+  assert.equal(engine.crateOrders.some((c) => c.id === 'crate_bad'), false);
+  assert.ok(engine.nextCrateId > 42, 'nextCrateId must exceed existing max ID to avoid collision');
+  assert.equal(engine.quests.length, 3);
+  assert.equal(engine.quests.some((q) => q.id === 'quest_bad'), false);
+  assert.ok(engine.nextQuestId > 99, 'nextQuestId must exceed existing max ID to avoid collision');
+
+  // 4) tapCustomer while dish is on counter/en route returns cheer_delivery feedback
+  const c = engine.customers[0];
+  c.state = 'cooking';
+  const cheer = engine.tapCustomer(c.id);
+  assert.ok(cheer && (cheer.action === 'cheer_delivery' || cheer.action === 'sizzle'));
+
+  // 5) Active boost percentage reflects live multipliers (e.g. >= 200% during Happy Hour)
+  engine.boostCharge = 100;
+  engine.activateHappyHour();
+  assert.ok(engine.getActiveBoostPercent() >= 200, 'Happy Hour should display >= +200% boost');
 });

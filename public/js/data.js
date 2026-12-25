@@ -1,14 +1,21 @@
-// Cozy Farm-to-Bistro Game Data & Constants (v4 — Cozy Cat Bistro & Meadow Edition)
+// Cozy Farm-to-Bistro Game Data & Constants (v5 — Cozy U-Shaped Kitchen & Relay Edition)
 
 export const PALETTE = {
-  cream: '#FFF3DF',
+  cream: '#FFF5E4',
+  creamTileA: '#FFF6E6',
+  creamTileB: '#F8E6CF',
   pastelPink: '#F5C4C8',
   peach: '#F3B39D',
   mint: '#A9D4B1',
   grass: '#D6E4A4',
   warmWood: '#C38D70',
-  outline: '#79534D',
+  outline: '#6B4842',
   gold: '#F4C65D',
+  skyBlue: '#5B9BD5',
+  skyBlueLight: '#8EC5EC',
+  coralOven: '#ED6A62',
+  coralOvenDark: '#D15149',
+  roadBlue: '#BACBE0',
 };
 
 export const STATION_MAX_LEVEL = 100;
@@ -118,6 +125,7 @@ export const STATIONS = [
     slot: 0,
     color: '#F4C65D',
     capacity: 1,
+    kitchenZone: 'left_prep',
   },
   {
     id: 'sandwich',
@@ -130,6 +138,7 @@ export const STATIONS = [
     slot: 1,
     color: '#A9D4B1',
     capacity: 1,
+    kitchenZone: 'left_prep',
   },
   {
     id: 'skillet',
@@ -140,8 +149,9 @@ export const STATIONS = [
     unlockedByDefault: false,
     recipes: ['tomato_pasta', 'potato_soup'],
     slot: 2,
-    color: '#F3B39D',
+    color: '#ED6A62',
     capacity: 1,
+    kitchenZone: 'center_oven',
   },
   {
     id: 'hearth',
@@ -152,8 +162,9 @@ export const STATIONS = [
     unlockedByDefault: false,
     recipes: ['berry_cake', 'shroom_burger'],
     slot: 3,
-    color: '#F5C4C8',
+    color: '#ED6A62',
     capacity: 1,
+    kitchenZone: 'center_oven',
   },
   {
     id: 'drink_bar',
@@ -164,9 +175,10 @@ export const STATIONS = [
     unlockedByDefault: false,
     recipes: ['berry_milkshake', 'catpuccino'],
     slot: 4,
-    color: '#F5C4C8',
+    color: '#8EC5EC',
     capacity: 2,
     isDrinkDispenser: true,
+    kitchenZone: 'right_dispenser',
   },
 ];
 
@@ -869,23 +881,40 @@ export function xpForLevel(level) {
   return Math.floor(80 * Math.pow(1.42, level - 1));
 }
 
+function getAlphaSuffix(tierIndex) {
+  let idx = tierIndex;
+  let suffix = '';
+  do {
+    suffix = String.fromCharCode(97 + (idx % 26)) + suffix;
+    idx = Math.floor(idx / 26) - 1;
+  } while (idx >= 0);
+  return suffix;
+}
+
 export function formatNumber(n) {
   const raw = Number(n);
   if (!Number.isFinite(raw) || raw <= 0) return '0';
   const value = Math.floor(raw);
   if (value < 1000) return String(value);
-  if (value < 1_000_000) {
-    const k = value / 1000;
-    return `${k >= 100 ? k.toFixed(0) : k >= 10 ? k.toFixed(1) : k.toFixed(2)}k`;
+
+  const tier = Math.floor(Math.log10(value) / 3) - 1;
+  const divisor = Math.pow(1000, tier + 1);
+  let scaled = value / divisor;
+  let finalTier = tier;
+
+  // Guard against rounding up to 1000.00 -> promote to next suffix tier
+  if (scaled >= 999.995) {
+    scaled /= 1000;
+    finalTier += 1;
   }
-  if (value < 1_000_000_000) {
-    const m = value / 1_000_000;
-    return `${m >= 100 ? m.toFixed(0) : m >= 10 ? m.toFixed(1) : m.toFixed(2)}M`;
+
+  const suffix = getAlphaSuffix(finalTier);
+  if (scaled < 10) {
+    return `${scaled.toFixed(2)}${suffix}`;
   }
-  if (value < 1_000_000_000_000) {
-    const b = value / 1_000_000_000;
-    return `${b >= 100 ? b.toFixed(0) : b >= 10 ? b.toFixed(1) : b.toFixed(2)}B`;
+  if (scaled < 100) {
+    return `${scaled.toFixed(1)}${suffix}`;
   }
-  const t = value / 1_000_000_000_000;
-  return `${t >= 100 ? t.toFixed(0) : t >= 10 ? t.toFixed(1) : t.toFixed(2)}T`;
+  const fixed = scaled.toFixed(2).replace(/\.?0+$/, '');
+  return `${fixed}${suffix}`;
 }

@@ -23,12 +23,13 @@ export class CozyAudio {
     this.ctx = null;
     this.mode = 'all'; // 'all' (BGM + SFX) | 'sfx' (SFX only) | 'mute'
     this.muted = false;
+    this.tabHidden = false;
     this.bgmTimer = null;
     this.bgmStep = 0;
   }
 
   _ensure() {
-    if (this.mode === 'mute' || this.muted) return null;
+    if (this.mode === 'mute' || this.muted || this.tabHidden) return null;
     if (typeof window === 'undefined') return null;
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return null;
@@ -41,12 +42,24 @@ export class CozyAudio {
     return this.ctx;
   }
 
+  setTabHidden(hidden) {
+    this.tabHidden = Boolean(hidden);
+    if (!this.ctx) return;
+    if (this.tabHidden) {
+      if (this.ctx.state === 'running') {
+        this.ctx.suspend().catch(() => {});
+      }
+    } else if (this.mode !== 'mute' && !this.muted && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+  }
+
   startBgmIfAllowed() {
     if (this.mode !== 'all' || this.bgmTimer) return;
     const ctx = this._ensure();
     if (!ctx) return;
     this.bgmTimer = setInterval(() => {
-      if (this.mode !== 'all' || !this.ctx || this.ctx.state !== 'running') return;
+      if (this.tabHidden || this.mode !== 'all' || !this.ctx || this.ctx.state !== 'running') return;
       const step = LULLABY_NOTES[this.bgmStep % LULLABY_NOTES.length];
       this.bgmStep += 1;
       if (step.m) {

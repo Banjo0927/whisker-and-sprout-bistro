@@ -1,6 +1,6 @@
 import { CAT_BREEDS } from './data.js';
 
-export const INK = '#79534D';
+export const INK = '#6B4842';
 
 const _spriteCache = new Map();
 
@@ -202,9 +202,13 @@ export function drawCat(ctx, {
   facing = 'front',
   carryingRecipeId = null,
   carryingGolden = false,
+  entitySeed = null,
 }) {
   const breed = CAT_BREEDS.find((b) => b.id === breedId) || CAT_BREEDS[0];
-  const seed = x * 0.13 + breed.id.length * 1.7;
+  // Stable per-entity animation seed (fixes walking blink/ear-twitch jitter when x changes)
+  const seed = entitySeed !== null && Number.isFinite(entitySeed)
+    ? entitySeed * 0.37
+    : breed.id.charCodeAt(0) * 0.43 + breed.id.length * 1.7;
   const isBack = facing === 'back';
   const flipX = facing === 'left' ? -1 : 1;
   const walkBob = isWalking
@@ -1001,25 +1005,55 @@ export function drawSpeechBubble(ctx, x, y, recipeId, qty = 1, isHighlighted = f
 }
 
 export function drawPieTimer(ctx, x, y, progress, isGolden = false) {
+  const clamped = Math.max(0, Math.min(1, progress));
   ctx.save();
   ctx.translate(x, y);
-  ctx.fillStyle = '#4B3A42';
-  ctx.strokeStyle = '#FFF9EE';
-  ctx.lineWidth = 2.2;
+
+  // Subtle shadow behind hovering pie timer
+  ctx.fillStyle = 'rgba(107, 72, 66, 0.22)';
   ctx.beginPath();
-  ctx.arc(0, 0, 10.5, 0, Math.PI * 2);
+  ctx.arc(0, 2, 12.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Outer warm dark-brown ring + cream rim
+  ctx.fillStyle = '#4B3944';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.arc(0, 0, 12, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = isGolden ? '#FFE054' : '#F8C94D';
+  // Pie-chart golden sweep clockwise from 12 o'clock
+  if (clamped > 0.005) {
+    ctx.fillStyle = isGolden ? '#FFE65C' : '#F9D34E';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, 9.8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamped);
+    ctx.closePath();
+    ctx.fill();
+
+    // Crisp divider spokes
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, -9.8);
+    ctx.moveTo(0, 0);
+    const endA = -Math.PI / 2 + Math.PI * 2 * clamped;
+    ctx.lineTo(Math.cos(endA) * 9.8, Math.sin(endA) * 9.8);
+    ctx.stroke();
+  }
+
+  // Glossy rim highlight
+  ctx.strokeStyle = 'rgba(255, 250, 236, 0.55)';
+  ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.arc(0, 0, 8.8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, progress));
-  ctx.closePath();
-  ctx.fill();
+  ctx.arc(0, 0, 10.6, -Math.PI * 0.85, -Math.PI * 0.2);
+  ctx.stroke();
 
   if (isGolden) {
-    drawStarSparkle(ctx, 11, -9, 4.5, '#FFE46B');
+    drawStarSparkle(ctx, 12, -10, 4.8, '#FFE46B');
   }
   ctx.restore();
 }
@@ -1722,3 +1756,374 @@ export function drawUpgradeArrowBadge(ctx, x, y, time = 0, isUnlock = false) {
   ctx.restore();
 }
 
+
+// ==================== NEW KITCHEN, COUNTER & DELIVERY SPRITES (v5) ====================
+
+export function drawPosRegister(ctx, x, y) {
+  ctx.save();
+  ctx.translate(x, y);
+  drawShadow(ctx, 0, 15, 22, 6);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.4;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  // Sky-blue register base body (matches reference left counter POS)
+  ctx.fillStyle = '#4B8CC9';
+  roundRectPath(ctx, -20, -4, 40, 22, 5);
+  ctx.fill();
+  ctx.stroke();
+
+  // Lighter blue top bevel & drawer seam
+  ctx.fillStyle = '#6FAEE3';
+  roundRectPath(ctx, -18, -3, 36, 12, 4);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(-18, 12);
+  ctx.lineTo(18, 12);
+  ctx.stroke();
+
+  // Keypad buttons grid
+  ctx.fillStyle = '#3C5978';
+  for (let row = 0; row < 2; row++) {
+    for (let col = 0; col < 4; col++) {
+      ctx.fillRect(-13 + col * 7, 1 + row * 4.5, 5, 3);
+    }
+  }
+
+  // Stand & bright cream POS screen
+  ctx.fillStyle = '#4B8CC9';
+  roundRectPath(ctx, -14, -22, 28, 20, 4);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#FFFDF7';
+  roundRectPath(ctx, -11, -19, 22, 14, 2.5);
+  ctx.fill();
+  ctx.stroke();
+
+  // Cute mint/gold screen lines
+  ctx.fillStyle = '#8CC886';
+  ctx.fillRect(-8, -16, 11, 2.5);
+  ctx.fillStyle = '#F4C65D';
+  ctx.fillRect(-8, -11.5, 16, 2.5);
+
+  ctx.restore();
+}
+
+export function drawOrderPhone(ctx, x, y, time = 0, isRinging = false) {
+  const jiggle = isRinging ? Math.sin(time * 36) * 0.14 : 0;
+  const lift = isRinging ? Math.abs(Math.sin(time * 24)) * 3 : 0;
+  ctx.save();
+  ctx.translate(x, y);
+  drawShadow(ctx, 0, 14, 18, 5);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.3;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  // Coral-red desk phone base (matches reference right counter phone!)
+  ctx.fillStyle = '#ED6A62';
+  roundRectPath(ctx, -14, -8, 28, 24, 5);
+  ctx.fill();
+  ctx.stroke();
+
+  // Keypad dots
+  ctx.fillStyle = '#FFF5E4';
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 3; c++) {
+      ctx.beginPath();
+      ctx.arc(-1 + c * 4.8, -1 + r * 4.6, 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Handset resting on left cradle (bounces when ringing!)
+  ctx.save();
+  ctx.translate(-9, 2 - lift);
+  ctx.rotate(jiggle);
+  ctx.fillStyle = '#E0574F';
+  roundRectPath(ctx, -5, -13, 9, 24, 4.5);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // Ringing wave arcs when a scooter delivery arrives
+  if (isRinging) {
+    ctx.strokeStyle = '#F4C65D';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(-14, -14, 7, Math.PI * 1.05, Math.PI * 1.55);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(-14, -14, 12, Math.PI * 1.05, Math.PI * 1.55);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+export function drawDeliveryScooter(ctx, {
+  x,
+  y,
+  breedId = 'tabby',
+  scooterColor = '#E55B54',
+  helmetColor = '#5B9BD5',
+  facing = 'right',
+  time = 0,
+  bounce = 0,
+  isMoving = false,
+}) {
+  const flip = facing === 'left' ? -1 : 1;
+  const rumble = isMoving ? Math.sin(time * 24) * 1.4 : Math.sin(time * 4) * 0.6;
+  const bLift = bounce > 0 ? Math.sin(bounce * Math.PI) * 6 : 0;
+
+  ctx.save();
+  drawShadow(ctx, x, y + 16, 26, 7);
+  ctx.translate(x, y - bLift + rumble);
+  ctx.scale(flip, 1);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.4;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  // Rear & front wheels
+  ctx.fillStyle = '#534346';
+  ctx.beginPath();
+  ctx.arc(-14, 12, 7.5, 0, Math.PI * 2);
+  ctx.arc(16, 12, 7.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#FFF5E4';
+  ctx.beginPath();
+  ctx.arc(-14, 12, 3.2, 0, Math.PI * 2);
+  ctx.arc(16, 12, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Warm delivery box on back rack
+  ctx.fillStyle = '#FFF5E4';
+  roundRectPath(ctx, -25, -8, 16, 14, 4);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = scooterColor;
+  ctx.fillRect(-24, -4, 14, 4);
+
+  // Scooter chassis & front shield
+  ctx.fillStyle = scooterColor;
+  ctx.beginPath();
+  ctx.moveTo(-18, 10);
+  ctx.lineTo(-10, 1);
+  ctx.lineTo(6, 2);
+  ctx.lineTo(13, -10);
+  ctx.lineTo(20, -8);
+  ctx.lineTo(18, 10);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Cute headlight
+  ctx.fillStyle = '#FFE885';
+  ctx.beginPath();
+  ctx.arc(19, -5, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Rider kitty seated on scooter
+  const breed = CAT_BREEDS.find((b) => b.id === breedId) || CAT_BREEDS[0];
+  ctx.fillStyle = breed.body;
+  ctx.beginPath();
+  ctx.arc(-1, -9, 10, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Cute pastel helmet with visor
+  ctx.fillStyle = helmetColor;
+  ctx.beginPath();
+  ctx.arc(-1, -11, 10.5, Math.PI * 0.95, Math.PI * 0.05);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#FFFDF8';
+  ctx.beginPath();
+  ctx.ellipse(3, -14, 3.5, 1.8, -0.3, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Rider kitty face
+  ctx.fillStyle = INK;
+  ctx.beginPath();
+  ctx.arc(4, -8, 1.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = breed.cheek;
+  ctx.beginPath();
+  ctx.ellipse(2, -5.5, 2.2, 1.3, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+export function drawBoostMascot(ctx, x, y, boostPercent = 100, isHappyHour = false, time = 0) {
+  const bob = Math.sin(time * 3.4) * 2.2;
+  ctx.save();
+  ctx.translate(x, y);
+  drawShadow(ctx, -10, 22, 24, 7);
+  drawShadow(ctx, 26, 24, 18, 5.5);
+
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.4;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  // Vertical pastel bistro menu banner stand on the right (matching reference!)
+  ctx.fillStyle = '#5B9BD5';
+  roundRectPath(ctx, 12, -30, 28, 52, 5);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#8EC5EC';
+  roundRectPath(ctx, 15, -27, 22, 34, 3);
+  ctx.fill();
+  // Mini dish drawings on banner
+  drawDishIcon(ctx, 'berry_milkshake', 22, -16, 0.52, false);
+  drawDishIcon(ctx, 'garden_bagel', 30, -6, 0.52, false);
+  drawDishIcon(ctx, 'carrot_juice', 22, 4, 0.52, false);
+  // Sunny bottom accent on banner
+  ctx.fillStyle = '#F7D25C';
+  roundRectPath(ctx, 15, 10, 22, 9, 2);
+  ctx.fill();
+
+  // Adorable Veggie-Burger Cat Mascot on the left!
+  ctx.save();
+  ctx.translate(-12, bob);
+  // Bottom toasted bun
+  ctx.fillStyle = '#EEA758';
+  roundRectPath(ctx, -19, 8, 38, 11, 5);
+  ctx.fill();
+  ctx.stroke();
+  // Crisp green sprout lettuce
+  ctx.fillStyle = '#84C35C';
+  roundRectPath(ctx, -21, 3, 42, 6.5, 3.2);
+  ctx.fill();
+  ctx.stroke();
+  // Savory shroom patty
+  ctx.fillStyle = '#9C5C44';
+  roundRectPath(ctx, -19, -2, 38, 6.5, 3);
+  ctx.fill();
+  ctx.stroke();
+  // Peeking cat mascot inside burger!
+  ctx.fillStyle = '#FFF5E4';
+  roundRectPath(ctx, -13, -10, 26, 12, 5);
+  ctx.fill();
+  ctx.stroke();
+  // Tiny kitty eyes + coral bow tie
+  ctx.fillStyle = INK;
+  ctx.beginPath();
+  ctx.arc(-5, -5.5, 1.7, 0, Math.PI * 2);
+  ctx.arc(5, -5.5, 1.7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ED6A62';
+  ctx.beginPath();
+  ctx.moveTo(0, -1.5); ctx.lineTo(-4.5, -4); ctx.lineTo(-4.5, 1); ctx.closePath();
+  ctx.moveTo(0, -1.5); ctx.lineTo(4.5, -4); ctx.lineTo(4.5, 1); ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // Top dome sesame bun
+  ctx.fillStyle = '#F2AF5E';
+  ctx.beginPath();
+  ctx.arc(0, -9, 19, Math.PI, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // Cute mini chef beret on bun top
+  ctx.fillStyle = '#ED6A62';
+  ctx.beginPath();
+  ctx.ellipse(0, -28, 7, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // High-contrast outlined coin + live boost percentage badge (e.g. "+150%", "+250%")
+  const badgeText = `+${boostPercent}%`;
+  const pillY = 26;
+  ctx.save();
+  if (isHappyHour) {
+    ctx.fillStyle = 'rgba(255, 224, 92, 0.42)';
+    roundRectPath(ctx, -36, pillY - 12, 72, 24, 12);
+    ctx.fill();
+  }
+  // Golden coin badge
+  ctx.fillStyle = '#F9D34E';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.arc(-24, pillY, 8.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#D99326';
+  ctx.beginPath();
+  ctx.arc(-24, pillY, 4.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Outlined bold boost typography
+  ctx.font = '900 13.5px ui-rounded, Fredoka, Nunito, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 3.8;
+  ctx.strokeStyle = INK;
+  ctx.strokeText(badgeText, -12, pillY + 0.5);
+  ctx.fillStyle = isHappyHour ? '#FFE869' : '#FFF4B8';
+  ctx.fillText(badgeText, -12, pillY + 0.5);
+  ctx.restore();
+
+  ctx.restore();
+}
+
+export function drawSteamPuff(ctx, x, y, progress = 0) {
+  const t = Math.max(0, Math.min(1, progress));
+  const r = 4.5 + t * 5.5;
+  const py = y - t * 22;
+  const px = x + Math.sin(t * Math.PI * 2) * 3;
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, (1 - t) * 0.88);
+  ctx.fillStyle = '#FFFDF9';
+  ctx.strokeStyle = 'rgba(107, 72, 66, 0.55)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(px - r * 0.45, py, r * 0.68, 0, Math.PI * 2);
+  ctx.arc(px + r * 0.45, py, r * 0.68, 0, Math.PI * 2);
+  ctx.arc(px, py - r * 0.32, r * 0.78, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawCoinFloatBadge(ctx, x, y, text, showCoin = true) {
+  ctx.save();
+  ctx.font = '900 12.5px ui-rounded, Fredoka, Nunito, sans-serif';
+  ctx.textAlign = showCoin ? 'left' : 'center';
+  ctx.textBaseline = 'middle';
+  const metrics = ctx.measureText(text);
+  const textW = metrics.width;
+  const startX = showCoin ? x - textW * 0.5 + 4 : x;
+
+  if (showCoin) {
+    const cx = startX - 10;
+    ctx.fillStyle = '#F9D34E';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, y, 6.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#E09C28';
+    ctx.beginPath();
+    ctx.arc(cx, y, 2.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Thick warm dark-brown outline + crisp warm-white fill for max readability!
+  ctx.lineWidth = 3.8;
+  ctx.strokeStyle = INK;
+  ctx.lineJoin = 'round';
+  ctx.strokeText(text, startX, y);
+  ctx.fillStyle = '#FFFDF7';
+  ctx.fillText(text, startX, y);
+  ctx.restore();
+}

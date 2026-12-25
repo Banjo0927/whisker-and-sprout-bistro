@@ -20,9 +20,10 @@ namespace WhiskerSprout.UI
         [SerializeField] private GameObject acornsPillRoot;
         [SerializeField] private TMP_Text levelLabel;
 
-        [Header("XP & Cozy Flow")]
+        [Header("XP, Boost & Cozy Flow")]
         [SerializeField] private Slider xpSlider;
         [SerializeField] private TMP_Text xpLabel;
+        [SerializeField] private TMP_Text boostBadgeLabel;
         [SerializeField] private GameObject cozyFlowRoot;
         [SerializeField] private TMP_Text cozyFlowLabel;
 
@@ -108,6 +109,16 @@ namespace WhiskerSprout.UI
             Engine.CollectTipJar();
         }
 
+        public void OnStationTapped(string stationId)
+        {
+            Engine.TapCookingStation(stationId);
+        }
+
+        public void OnDeliveryPhoneClicked()
+        {
+            Engine.SpawnDeliveryRider();
+        }
+
         private void ShowWelcomeBackModal(OfflineSummary summary)
         {
             if (welcomeBackModal == null || summary == null) return;
@@ -136,6 +147,7 @@ namespace WhiskerSprout.UI
             int neededXp = GameCatalog.XpForLevel(Engine.Level);
             if (xpSlider != null) xpSlider.value = neededXp > 0 ? (float)Engine.Xp / neededXp : 0f;
             if (xpLabel != null) xpLabel.text = $"Lv.{Engine.Level}  •  {Engine.Xp} / {neededXp} XP";
+            if (boostBadgeLabel != null) boostBadgeLabel.text = $"+{Engine.GetActiveBoostPercent()}%";
 
             bool flowActive = Engine.ComboCount >= 2;
             if (cozyFlowRoot != null) cozyFlowRoot.SetActive(flowActive);
